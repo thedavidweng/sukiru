@@ -6,9 +6,9 @@
 ## Decision
 
 Conflicts between the glossary in the old `spec.md` (kept on the archive
-branch) and the new [`CONTEXT.md`](../../CONTEXT.md) are resolved as follows:
+branch) and [`GLOSSARY.md`](../../GLOSSARY.md) (previously `CONTEXT.md`) are resolved as follows:
 
-- **Untracked Skill → Ownerless Skill.** The `CONTEXT.md` entry is the
+- **Untracked Skill → Ownerless Skill.** The glossary entry is the
   standard; the old term is retired.
 - **Pending Change / Apply Batch.** The names stay (the UI keeps them), but
   the meaning becomes a **command batch**: a sequence of official CLI commands

@@ -303,7 +303,7 @@ Scripts/run-app.sh         # 运行调试版应用
 ## 📄 文档与参与贡献
 
 - 官网：<https://sukiru.blahaj.uk/zh/>
-- 代码与界面中使用的领域术语：[CONTEXT.md](CONTEXT.md)
+- 代码与界面中使用的领域术语：[GLOSSARY.md](GLOSSARY.md)
 - 架构决策记录：[docs/adr](docs/adr/README.md)
 - 两个官方安装器相互影响的实验：[冲突矩阵](docs/collision-matrix.md)
 - 贡献指南与质量检查：[CONTRIBUTING.md](CONTRIBUTING.md) 及 [行为准则](CODE_OF_CONDUCT.md)

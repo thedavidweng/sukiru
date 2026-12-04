@@ -1,0 +1,46 @@
+[tools]
+hk = "2.11.0"
+"aqua:jdx/jactionlint" = "2.6.0"
+zizmor = "1.31.1"
+
+[hooks]
+postinstall = "hk install --mise"
+
+[tasks.lint]
+run = """
+swiftlint lint --strict
+swift format lint --strict --recursive Sources Tests App
+"""
+
+[tasks.test]
+run = "swift test -Xswiftc -warnings-as-errors"
+
+[tasks.check-notarization]
+run = "python3 Scripts/test-notarization.py"
+
+[tasks.build]
+run = "Scripts/build-app.sh"
+
+[tasks.lint-workflows]
+run = """
+jactionlint --profile default .github/workflows/*.yml
+zizmor --no-online-audits .github/workflows
+"""
+
+[tasks.conventions]
+run = '''
+for f in CLAUDE.md GEMINI.md .cursorrules .windsurfrules .clinerules CONTEXT.md .mise.toml; do
+  if [ -e "$f" ]; then echo "forbidden/legacy file: $f"; exit 1; fi
+done
+files=$(find Sources App Scripts -type f -name '*.swift' ! -name '*Tests.swift' ! -name '*Test.swift' ! -path '*/Tests/*' ! -path '*/tests/*' 2>/dev/null)
+if [ -n "$files" ]; then
+  total=$(printf '%s\n' "$files" | xargs cat | grep -cv '^[[:space:]]*$' || true)
+  comments=$(printf '%s\n' "$files" | xargs cat | grep -cE '^[[:space:]]*(//|/\*|\*)' || true)
+  if [ "$total" -gt 0 ] && [ "$comments" -gt $((total * 12 / 100)) ]; then
+    echo "comment budget exceeded: $comments comment lines > 12% of $total code lines"; exit 1
+  fi
+fi
+'''
+
+[tasks.gate]
+run = ["mise run lint ::: test ::: check-notarization ::: lint-workflows ::: conventions", "mise run build"]

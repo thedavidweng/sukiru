@@ -23,7 +23,7 @@ are added as amendments or new records that reference the old one.
 | [0017](0017-native-add-on-management.md) | Remove and disable every agent's extensions, packages, plugins and MCP servers through native commands | Accepted, amends 0014 and 0016 |
 | [0018](0018-installer-migration.md) | Move a Skill between the installer ledgers through both official CLIs | Accepted |
 
-Domain terms are defined in the [glossary](../../CONTEXT.md).
+Domain terms are defined in the [glossary](../../GLOSSARY.md).
 
 - [0011: First-class Sukiru CLI](0011-first-class-cli.md)
 - [0012: Host-scoped Skill removal](0012-host-scoped-skill-removal.md)
