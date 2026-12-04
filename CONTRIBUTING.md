@@ -17,7 +17,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Before you start
 
 Read the [architecture decision records](docs/adr/README.md) and the
-[glossary](CONTEXT.md). Two rules shape every change:
+[glossary](GLOSSARY.md). Two rules shape every change:
 
 - **Zero ledger** ([ADR-0001](docs/adr/0001-pivot-to-zero-ledger-referee.md)):
   Sukiru never writes installer ledgers. Ledger changes go through
@@ -90,7 +90,7 @@ preview a language, pass `-AppleLanguages '(zh-Hans)'` to `Scripts/run-app.sh`.
 
 [README.md](README.md) has a Simplified Chinese translation,
 [README_zh.md](README_zh.md). Update both when behavior changes, and use the
-`zh-Hans` terms from the [glossary](CONTEXT.md).
+`zh-Hans` terms from the [glossary](GLOSSARY.md).
 
 The [website](https://sukiru.blahaj.uk/) is the static site in
 `site/` (English at `site/index.html`, Chinese at `site/zh/index.html`). The

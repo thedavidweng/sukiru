@@ -18,7 +18,7 @@ jobs:
     # thedavidweng-release GitHub App token, so release PRs and tags start
     # other workflows (PR checks, tag-push releases) like any other push.
     permissions: {}
-    uses: thedavidweng/.github/.github/workflows/release-please.yml@907a093fd4fbde1ef2be3ef24d415d58560067b8 # v1
+    uses: thedavidweng/.github/.github/workflows/release-please.yml@9776099353379c9054ce651ec04b5e368d24acd7 # v1.1.1
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
     secrets:

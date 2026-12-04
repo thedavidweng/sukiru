@@ -422,7 +422,7 @@ GitHub secrets. Missing credentials or rejected artifacts stop publication.
 ## 📄 Documentation & Contributing
 
 - Website: <https://sukiru.blahaj.uk/>
-- Glossary of domain terms used in code and UI: [CONTEXT.md](CONTEXT.md)
+- Glossary of domain terms used in code and UI: [GLOSSARY.md](GLOSSARY.md)
 - Architecture decision records: [docs/adr](docs/adr/README.md)
 - Experiments on how the two official installers interact: [collision matrix](docs/collision-matrix.md)
 - Contribution guidelines and quality gates: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md)

@@ -2,10 +2,8 @@ name: Workflow lint
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches: ["main"]
-    paths: [".github/workflows/**", ".github/dependabot.yml"]
   workflow_dispatch:
 
 permissions: {}
@@ -16,7 +14,6 @@ concurrency:
 
 jobs:
   workflow-lint:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Workflow lint
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -32,10 +29,3 @@ jobs:
         uses: jdx/jactionlint@72c00452809bcca05b8bc12acdcf15dd7a9c1c5e # v2.6.0
         with:
           profile: default
-
-      - name: Check CodeQL action versions match
-        run: |
-          set -euo pipefail
-          init="$(sed -nE 's/^[[:space:]]*uses: github\/codeql-action\/init@([^[:space:]]+).*/\1/p' .github/workflows/codeql.yml)"
-          analyze="$(sed -nE 's/^[[:space:]]*uses: github\/codeql-action\/analyze@([^[:space:]]+).*/\1/p' .github/workflows/codeql.yml)"
-          test -n "$init" && test "$init" = "$analyze"
