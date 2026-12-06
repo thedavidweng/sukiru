@@ -30,5 +30,6 @@ error handling does not establish compatibility with every input accepted by Yam
 
 Yams and its resolved pin are removed (`Package.swift`, `Package.resolved`);
 `swift-argument-parser` was already removed by the independent CLI migration.
-The repository uses only first-party Swift and Apple dependencies. Issue #51
-tracks acceptance of the preserved YAML/config and CLI behavior.
+SwiftPM remains dependency-free; the macOS app alone may link Sparkle under
+[ADR 0015](../adr/0015-sparkle-app-updates.md). Issue #51 tracks acceptance
+of the preserved YAML/config and CLI behavior.

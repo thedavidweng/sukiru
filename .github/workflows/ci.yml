@@ -46,7 +46,7 @@ jobs:
               Fixtures/*) code=true ;;
               docs/* | site/* | public/* | research/* | work/* | LICENSES/* | .github/ISSUE_TEMPLATE/*) ;;
               *.md | LICENSE | NOTICE | .release-please-manifest.json | release-please-config.json) ;;
-              .github/workflows/ci.yml) code=true ;;
+              .github/workflows/ci.yml | .github/workflows/release.yml) code=true ;;
               .github/*) ;;
               *) code=true ;;
             esac
@@ -71,6 +71,18 @@ jobs:
 
       - name: Install tools
         run: HOMEBREW_NO_AUTO_UPDATE=1 brew install swiftlint xcodegen
+
+      - name: Set up policy checker
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+          require-checksums: true
+          enable-cache: false
+
+      - name: Check dependency policy
+        run: |
+          uv run --locked --script Scripts/check_dependency_policy.py --self-test
+          uv run --locked --script Scripts/check_dependency_policy.py
 
       # Xcode's checkout of Sparkle; keyed on the project spec that pins it.
       - name: Restore Xcode package checkouts
