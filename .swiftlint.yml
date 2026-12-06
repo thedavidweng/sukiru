@@ -20,3 +20,42 @@ custom_rules:
       ToolbarItem or ToolbarItemGroup: a bare item or group renders with a different glass
       from the rest of the app.
     severity: error
+
+  no_hardcoded_color:
+    name: "No hard-coded colors"
+    included:
+      - App
+    regex: '\b(?:Color\s*\(\s*(?:red|white|hue):|NSColor\s*\(\s*(?:red|srgbRed|calibratedRed|deviceRed|white|hue):)'
+    message: >-
+      Use semantic SwiftUI colors (e.g. `.primary`, `.secondary`, `.accentColor`),
+      never hard-coded RGB/HSB/white colors (ADR-0006).
+    severity: error
+
+  no_custom_shadow:
+    name: "No custom shadows"
+    included:
+      - App
+    regex: '\.shadow\s*\('
+    message: >-
+      Never imitate system shadows with `.shadow(...)`; inherit platform
+      materials and controls (ADR-0006).
+    severity: error
+
+  no_webview:
+    name: "No WebKit or WKWebView"
+    included:
+      - Sources
+      - App
+    regex: '\b(?:import\s+WebKit|WKWebView)\b'
+    message: >-
+      No WebKit/WKWebView; use native SwiftUI/AppKit controls only (ADR-0006).
+    severity: error
+
+  no_custom_window_chrome:
+    name: "No custom window chrome"
+    included:
+      - App
+    regex: '\.windowStyle\s*\(\s*\.hiddenTitleBar\s*\)|\bfullSizeContentView\b'
+    message: >-
+      No custom window chrome; use standard macOS window chrome (ADR-0006).
+    severity: error
