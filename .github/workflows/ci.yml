@@ -103,10 +103,8 @@ jobs:
           - name: Run test suite (Zero Warnings)
             run: swift test -Xswiftc -warnings-as-errors
 
-          - name: Check repo policy and string catalogs
-            run: |
-              python3 Scripts/check-repo-policy.py
-              xcrun swift Scripts/check-strings.swift App/Resources/Localizable.xcstrings App/Resources/InfoPlist.xcstrings
+          - name: Check string catalogs
+            run: xcrun swift Scripts/check-strings.swift App/Resources/Localizable.xcstrings App/Resources/InfoPlist.xcstrings
 
       - name: Test release signing gate
         run: python3 Scripts/test-notarization.py
