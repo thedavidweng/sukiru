@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/thedavidweng/sukiru/compare/v1.21.0...v1.22.0) (2026-12-07)
+
+
+### ✨ Features
+
+* **ci:** enforce the SwiftPM and app-only Sparkle boundary ([#140](https://github.com/thedavidweng/sukiru/issues/140)) ([03b64f9](https://github.com/thedavidweng/sukiru/commit/03b64f9fe3923e18c53d404c773a38855446fa64))
+
 ## [1.21.0](https://github.com/thedavidweng/sukiru/compare/v1.20.0...v1.21.0) (2026-11-05)
 
 
