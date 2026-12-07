@@ -38,7 +38,7 @@ installation protocol authority.
 
 ## Evidence for the repair boundary
 
-The [local plugin investigation](../plugin-health-investigation.md) found three
+The local plugin investigation found three
 v1-style local plugins rejected by OpenCode v2.0.22. Official package updates
 skip local files. This establishes a need for Sukiru's own compatibility
 diagnosis, but not a need to rewrite installation records or generically

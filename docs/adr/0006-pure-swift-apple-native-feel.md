@@ -23,8 +23,6 @@ Organizer).
   logos needed to identify external coding agents are content resources, kept
   with their source and license, and never used as control icons. The owner
   decision in issue #51 supersedes the previous non-UI dependency allowance.
-  Migration must preserve configuration and CLI behavior; see
-  [native implementation policy](../agents/native-ui.md).
 - **System controls use system assets only.** Semantic colors
   (`Color.primary`, `.secondary`, `.accentColor`, …), SF Symbols, and the
   system font. External agent logos only represent their agents. Never

@@ -168,4 +168,53 @@ struct CLIGuaranteeTests {
         let after = try TreeChecksum.manifest(root: fixture)
         #expect(before == after)
     }
+
+    // MARK: Passive commands never mutate the filesystem
+
+    @Test("Passive read-only commands leave a dirty home byte-identical")
+    func passiveCommandsNeverMutateFilesystem() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        try tree.file(
+            "home/.claude/skills/orphan-tool/SKILL.md",
+            contents: "---\nname: orphan-tool\ndescription: orphaned\n---\n"
+        )
+        try tree.symlink(
+            "home/.claude/skills/broken-link", to: "nonexistent-target")
+        let before = try TreeChecksum.manifest(root: home)
+
+        let env = CLIRunner.fixtureEnvironment(home: home)
+        let commands: [[String]] = [
+            ["scan", "--json"],
+            ["health", "--json"],
+            ["health", "--check", "--json"],
+            ["skills", "list", "--json"],
+            ["hooks", "inventory", "--json"]
+        ]
+        for arguments in commands {
+            let result = try CLIRunner.run(arguments, environment: env)
+            #expect(
+                result.exitCode == 0 || result.exitCode == 1,
+                "\(arguments) exited \(result.exitCode)")
+            #expect(
+                try TreeChecksum.manifest(root: home) == before,
+                "\(arguments) mutated the home tree")
+        }
+    }
+
+    // MARK: Completion script covers the registered commands
+
+    @Test("Generated zsh completion lists key commands and flags")
+    func completionScriptMatchesRegisteredCommands() throws {
+        let inputs = FixturePaths.homeAndRoots("FIX-EMPTY")
+        let env = CLIRunner.fixtureEnvironment(home: inputs.home)
+        let result = try CLIRunner.run(
+            ["--generate-completion-script", "zsh"], environment: env)
+        #expect(result.exitCode == 0)
+        let script = try #require(String(bytes: result.stdout, encoding: .utf8))
+        #expect(!script.isEmpty)
+        for needle in ["health", "--check", "scan", "skills", "hooks", "plugins"] {
+            #expect(script.contains(needle), "completion script missing '\(needle)'")
+        }
+    }
 }

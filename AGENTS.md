@@ -2,7 +2,7 @@
 
 Native macOS SwiftUI app and Swift CLI for inspecting, repairing and managing coding-agent skills.
 
-- Run `mise run gate` before every push (`hk.pkl` enforces this on `pre-push`).
+- Run `mise run gate` before pushing (`mise run lint`, `mise run test`, `mise run conventions`).
 - Keep this single root `AGENTS.md`; never add `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, or `.clinerules`.
 - Standards baseline: `thedavidweng/home` (`docs/standards.md`).
 - Domain vocabulary lives in [GLOSSARY.md](GLOSSARY.md).

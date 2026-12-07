@@ -701,7 +701,7 @@ local rules and cached/Unknown distinctions, unavailable individual actions,
 catalog Git ref, exact marketplace add preview and effects consent. The
 scenario cancels before mutation and asserts no add command executed. This
 review inspected those tests; the integration owner runs them and records the
-result in [parent acceptance evidence](host-plugin-management-acceptance.md).
+result in the parent acceptance evidence.
 
 ### Cursor marketplace registrations use structured output
 

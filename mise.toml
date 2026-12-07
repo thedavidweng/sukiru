@@ -35,19 +35,10 @@ zizmor --no-online-audits .github/workflows
 """
 
 [tasks.conventions]
-run = '''
-for f in CLAUDE.md GEMINI.md .cursorrules .windsurfrules .clinerules CONTEXT.md .mise.toml; do
-  if [ -e "$f" ]; then echo "forbidden/legacy file: $f"; exit 1; fi
-done
-files=$(find Sources App Scripts -type f -name '*.swift' ! -name '*Tests.swift' ! -name '*Test.swift' ! -path '*/Tests/*' ! -path '*/tests/*' 2>/dev/null)
-if [ -n "$files" ]; then
-  total=$(printf '%s\n' "$files" | xargs cat | grep -cv '^[[:space:]]*$' || true)
-  comments=$(printf '%s\n' "$files" | xargs cat | grep -cE '^[[:space:]]*(//|/\*|\*)' || true)
-  if [ "$total" -gt 0 ] && [ "$comments" -gt $((total * 12 / 100)) ]; then
-    echo "comment budget exceeded: $comments comment lines > 12% of $total code lines"; exit 1
-  fi
-fi
-'''
+run = """
+python3 Scripts/check-repo-policy.py
+xcrun swift Scripts/check-strings.swift App/Resources/Localizable.xcstrings App/Resources/InfoPlist.xcstrings
+"""
 
 [tasks.gate]
 run = ["mise run lint ::: test ::: check-dependencies ::: check-notarization ::: lint-workflows ::: conventions", "mise run build"]
