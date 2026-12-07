@@ -39,3 +39,22 @@ class AgentLinksTests(unittest.TestCase):
         (self.root / "AGENTS.md").write_text("[Other](../other.md)\n", encoding="utf-8")
         policy.check_agent_links()
         self.assertEqual(policy.violations, ["AGENTS.md:1: broken local link ../other.md"])
+
+    def test_titled_and_angle_bracket_links(self):
+        (self.root / "AGENTS.md").write_text(
+            '[Titled](docs/missing.md "Description")\n\n'
+            '[Spaces](<docs/missing with spaces.md>)\n', encoding="utf-8"
+        )
+        policy.check_agent_links()
+        self.assertEqual(policy.violations, [
+            "AGENTS.md:1: broken local link docs/missing.md",
+            "AGENTS.md:3: broken local link docs/missing%20with%20spaces.md",
+        ])
+
+    def test_code_examples_are_not_links(self):
+        (self.root / "AGENTS.md").write_text(
+            '`[Example](not-a-link.md)`\n\n'
+            '```markdown\n[Another](not-a-link-either.md)\n```\n', encoding="utf-8"
+        )
+        policy.check_agent_links()
+        self.assertEqual(policy.violations, [])

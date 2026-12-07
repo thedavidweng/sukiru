@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["markdown-it-py==4.3.0"]
+# ///
 """Repo policy checks that lint cannot express: file layout, dependency pins,
 root instruction links, release build settings, app-icon contrast and comments.
 Exits 0 on pass, 1 with one stderr line per violation on failure."""
@@ -7,6 +11,8 @@ import json
 import re
 import sys
 from urllib.parse import unquote, urlsplit
+
+from markdown_it import MarkdownIt
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,15 +48,23 @@ def check_agent_links():
     source = ROOT / "AGENTS.md"
     if not source.is_file():
         return
-    # Root instructions use inline local links; do not check external URLs.
-    for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
-        for match in re.finditer(r"(?<!!)\[[^]\n]+\]\(<?([^<>()\s]+)>?\)", line):
-            link = urlsplit(match.group(1))
+    # Restrict this gate to Markdown links in the root instructions.
+    parser = MarkdownIt("commonmark")
+    for token in parser.parse(source.read_text(encoding="utf-8")):
+        if token.type != "inline" or token.map is None:
+            continue
+        for child in token.children or []:
+            if child.type != "link_open":
+                continue
+            href = child.attrGet("href")
+            if not href:
+                continue
+            link = urlsplit(href)
             if link.scheme or link.netloc or not link.path:
                 continue
             path = (ROOT / unquote(link.path)).resolve()
             if not path.is_relative_to(ROOT.resolve()) or not path.exists():
-                fail(f"AGENTS.md:{number}: broken local link {match.group(1)}")
+                fail(f"AGENTS.md:{token.map[0] + 1}: broken local link {href}")
 
 
 def check_release_settings(lines):
@@ -132,4 +146,10 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        import unittest
+
+        sys.dont_write_bytecode = True
+        tests = unittest.defaultTestLoader.discover(str(ROOT / "Scripts"), pattern="test_repo_policy.py")
+        sys.exit(0 if unittest.TextTestRunner().run(tests).wasSuccessful() else 1)
     sys.exit(main())
