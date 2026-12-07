@@ -1,5 +1,6 @@
 [tools]
 hk = "2.11.0"
+uv = "0.13.12"
 "aqua:jdx/jactionlint" = "2.6.0"
 zizmor = "1.31.1"
 
@@ -14,6 +15,12 @@ swift format lint --strict --recursive Sources Tests App
 
 [tasks.test]
 run = "swift test -Xswiftc -warnings-as-errors"
+
+[tasks.check-dependencies]
+run = [
+  "uv run --locked --script Scripts/check_dependency_policy.py --self-test",
+  "uv run --locked --script Scripts/check_dependency_policy.py",
+]
 
 [tasks.check-notarization]
 run = "python3 Scripts/test-notarization.py"
@@ -34,4 +41,4 @@ xcrun swift Scripts/check-strings.swift App/Resources/Localizable.xcstrings App/
 """
 
 [tasks.gate]
-run = ["mise run lint ::: test ::: check-notarization ::: lint-workflows ::: conventions", "mise run build"]
+run = ["mise run lint ::: test ::: check-dependencies ::: check-notarization ::: lint-workflows ::: conventions", "mise run build"]
