@@ -35,6 +35,16 @@ class AgentLinksTests(unittest.TestCase):
         policy.check_agent_links()
         self.assertEqual(policy.violations, ["AGENTS.md:3: broken local link docs/missing.md"])
 
+    def test_link_inside_multiline_paragraph_reports_its_own_line(self):
+        (self.root / "AGENTS.md").write_text(
+            "Introduction\nsee [Rule](docs/missing.md)\nand  \n[Other](docs/gone.md)\n", encoding="utf-8"
+        )
+        policy.check_agent_links()
+        self.assertEqual(policy.violations, [
+            "AGENTS.md:2: broken local link docs/missing.md",
+            "AGENTS.md:4: broken local link docs/gone.md",
+        ])
+
     def test_path_outside_repository_is_rejected(self):
         (self.root / "AGENTS.md").write_text("[Other](../other.md)\n", encoding="utf-8")
         policy.check_agent_links()

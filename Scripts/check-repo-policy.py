@@ -53,7 +53,14 @@ def check_agent_links():
     for token in parser.parse(source.read_text(encoding="utf-8")):
         if token.type != "inline" or token.map is None:
             continue
+        line = token.map[0] + 1
         for child in token.children or []:
+            if child.type in ("softbreak", "hardbreak"):
+                line += 1
+                continue
+            if child.type == "html_inline":
+                line += child.content.count("\n")
+                continue
             if child.type != "link_open":
                 continue
             href = child.attrGet("href")
@@ -64,7 +71,7 @@ def check_agent_links():
                 continue
             path = (ROOT / unquote(link.path)).resolve()
             if not path.is_relative_to(ROOT.resolve()) or not path.exists():
-                fail(f"AGENTS.md:{token.map[0] + 1}: broken local link {href}")
+                fail(f"AGENTS.md:{line}: broken local link {href}")
 
 
 def check_release_settings(lines):
