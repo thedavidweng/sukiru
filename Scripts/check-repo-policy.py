@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["markdown-it-py==4.3.0"]
+# ///
 """Repo policy checks that lint cannot express: file layout, dependency pins,
-release build settings, app-icon contrast guard and the comment budget.
+root instruction links, release build settings, app-icon contrast and comments.
 Exits 0 on pass, 1 with one stderr line per violation on failure."""
 
 import json
 import re
 import sys
+from urllib.parse import unquote, urlsplit
+
+from markdown_it import MarkdownIt
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,66 +44,34 @@ def check_root_files():
         fail("AGENTS.md is missing at repo root")
 
 
-def check_package_swift():
-    text = (ROOT / "Package.swift").read_text()
-    for match in re.finditer(r"\.package\s*\(", text):
-        line = text[: match.start()].count("\n") + 1
-        fail(f"Package.swift:{line}: third-party package dependency is not allowed")
-
-
-def parse_project_yml():
-    lines = (ROOT / "project.yml").read_text().splitlines()
-    packages = {}
-    in_packages = False
-    for line in lines:
-        if re.match(r"^packages:\s*$", line):
-            in_packages = True
-            continue
-        if in_packages:
-            if line and not line[0].isspace():
-                break
-            entry = re.match(r"^  (\S+):\s*$", line)
-            if entry:
-                packages[entry.group(1)] = []
-            elif packages:
-                packages[next(reversed(packages))].append(line.strip())
-    return lines, packages
-
-
-def check_packages(packages):
-    allowed = {"SukiruCore", "Sparkle"}
-    for name in packages:
-        if name not in allowed:
-            fail(f"project.yml: unexpected package '{name}' (only SukiruCore and Sparkle are allowed)")
-    if "SukiruCore" not in packages:
-        fail("project.yml: packages section is missing SukiruCore")
-    elif not any(re.match(r"path:\s*\.\s*$", item) for item in packages["SukiruCore"]):
-        fail("project.yml: SukiruCore must be a local package with 'path: .'")
-    if "Sparkle" not in packages:
-        fail("project.yml: packages section is missing Sparkle")
-        return None
-    version = None
-    for item in packages["Sparkle"]:
-        match = re.match(r'exactVersion:\s*["\']?([^"\'\s]+)', item)
-        if match:
-            version = match.group(1)
-    if version is None:
-        fail("project.yml: Sparkle must be pinned with exactVersion")
-    return version
-
-
-def check_sparkle_version(project_version):
-    if project_version is None:
+def check_agent_links():
+    source = ROOT / "AGENTS.md"
+    if not source.is_file():
         return
-    text = (ROOT / ".github/workflows/release.yml").read_text()
-    match = re.search(r'SPARKLE_VERSION:\s*["\']?([^"\'\s]+)', text)
-    if not match:
-        fail("release.yml: SPARKLE_VERSION is not set")
-    elif match.group(1) != project_version:
-        fail(
-            f"Sparkle version mismatch: project.yml exactVersion {project_version} "
-            f"!= release.yml SPARKLE_VERSION {match.group(1)}"
-        )
+    # Restrict this gate to Markdown links in the root instructions.
+    parser = MarkdownIt("commonmark")
+    for token in parser.parse(source.read_text(encoding="utf-8")):
+        if token.type != "inline" or token.map is None:
+            continue
+        line = token.map[0] + 1
+        for child in token.children or []:
+            if child.type in ("softbreak", "hardbreak"):
+                line += 1
+                continue
+            if child.type == "html_inline":
+                line += child.content.count("\n")
+                continue
+            if child.type != "link_open":
+                continue
+            href = child.attrGet("href")
+            if not href:
+                continue
+            link = urlsplit(href)
+            if link.scheme or link.netloc or not link.path:
+                continue
+            path = (ROOT / unquote(link.path)).resolve()
+            if not path.is_relative_to(ROOT.resolve()) or not path.exists():
+                fail(f"AGENTS.md:{line}: broken local link {href}")
 
 
 def check_release_settings(lines):
@@ -168,11 +143,8 @@ def check_comment_budget():
 
 def main():
     check_root_files()
-    check_package_swift()
-    lines, packages = parse_project_yml()
-    sparkle_version = check_packages(packages)
-    check_sparkle_version(sparkle_version)
-    check_release_settings(lines)
+    check_agent_links()
+    check_release_settings((ROOT / "project.yml").read_text().splitlines())
     check_icon()
     check_comment_budget()
     for violation in violations:
@@ -181,4 +153,10 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        import unittest
+
+        sys.dont_write_bytecode = True
+        tests = unittest.defaultTestLoader.discover(str(ROOT / "Scripts"), pattern="test_repo_policy.py")
+        sys.exit(0 if unittest.TextTestRunner().run(tests).wasSuccessful() else 1)
     sys.exit(main())

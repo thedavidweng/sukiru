@@ -36,7 +36,8 @@ zizmor --no-online-audits .github/workflows
 
 [tasks.conventions]
 run = """
-python3 Scripts/check-repo-policy.py
+uv run --locked --script Scripts/check-repo-policy.py
+uv run --locked --script Scripts/check-repo-policy.py --self-test
 xcrun swift Scripts/check-strings.swift App/Resources/Localizable.xcstrings App/Resources/InfoPlist.xcstrings
 """
 
