@@ -71,7 +71,7 @@ final class SukiruUITests: XCTestCase {
             locations.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).click()
         }
         XCTAssertTrue(
-            app.staticTexts["Cached payload; installation unknown"].waitForExistence(timeout: 5))
+            app.staticTexts["Downloaded, not confirmed installed"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Unknown"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Not Checked"].exists)
 

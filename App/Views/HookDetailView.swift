@@ -30,7 +30,7 @@ struct HookDetailView: View {
                     }
                 }
                 Section("Attribution Evidence") {
-                    LabeledContent("Producer", value: state.hookProducerTitle(hook))
+                    LabeledContent("Source App", value: state.hookProducerTitle(hook))
                     ForEach(hook.attribution.evidence + hook.evidence, id: \.self) { evidence in
                         Text(verbatim: evidence)
                     }
@@ -138,7 +138,7 @@ struct HookActions: View {
             } else if hook.canRemove {
                 if hook.attribution.producerPresent == true {
                     Text(
-                        "The installed producer may recreate this hook. Disable the integration in the producer first."
+                        "The app that added this hook may add it again. Turn off its integration in that app first."
                     )
                     .foregroundStyle(.secondary)
                 }
@@ -154,17 +154,17 @@ struct HookActions: View {
                     .help("Queue this exact handler for reviewed, snapshot-protected removal")
             } else {
                 Text(
-                    "This hook is read-only. Manage it through its source unit or policy administrator."
+                    "This hook is read-only. Change it where it was set up, or ask your administrator."
                 )
                 .foregroundStyle(.secondary)
             }
             if hook.health == .leftover, hook.attribution.producerPresent == false, hook.canRemove {
-                Button("Queue Producer Leftovers", role: .destructive) {
+                Button("Queue Source App Leftovers", role: .destructive) {
                     state.queueHookProducer(hook.attribution.producer, disable: false)
                 }
                 .disabled(state.batchMutationInFlight)
                 .accessibilityIdentifier("sukiru.hooks.removeProducer")
-                .help("Review every exact hook entry and removable helper for this producer")
+                .help("Review every hook entry and removable helper this app left behind")
             }
         }
     }

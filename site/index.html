@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Sukiru - Skill libraries, sorted out.</title>
-<meta name="description" content="Sukiru is a fast, tiny, native macOS app that checks and repairs your coding agents' skill libraries. It works through the official npx skills and gh skill installers and never keeps a ledger of its own. Free and open source." />
+<meta name="description" content="Sukiru is a fast, tiny, native macOS app that checks and repairs your coding agents' skill libraries. It works through the official npx skills and gh skill installers and doesn't keep its own record of which installer owns each skill. Free and open source." />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" type="image/png" href="assets/favicon.png" />
 <link rel="stylesheet" href="assets/site.css" />
@@ -73,7 +73,7 @@
     <img class="hero-icon" src="assets/icon.webp" width="128" height="128" alt="Sukiru app icon" />
     <p class="hero-name">Sukiru</p>
     <h1 class="mega">Skill libraries, sorted&nbsp;out.</h1>
-    <p class="hero-desc">Sukiru is a fast, tiny, native macOS app that checks and repairs your coding agents' skill libraries. It works through the official <code>npx skills</code> and <code>gh skill</code> installers and never keeps a ledger of its own.</p>
+    <p class="hero-desc">Sukiru is a fast, tiny, native macOS app that checks and repairs your coding agents' skill libraries. It works through the official <code>npx skills</code> and <code>gh skill</code> installers and doesn't keep its own record of which installer owns each skill.</p>
     <div class="cta-row">
       <a class="btn btn-primary" href="https://github.com/thedavidweng/sukiru/releases/latest">Download for Mac</a>
       <a class="btn btn-ghost" href="https://github.com/thedavidweng/sukiru#readme">Sukiru user guide</a>
@@ -184,10 +184,10 @@
   <div class="inner">
     <h2 class="display-lg">One skill. One&nbsp;owner.</h2>
     <p class="lead">Each fix goes to the installer that owns the skill.</p>
-    <p class="copy">There is no global backend setting. A skill installed with <code>npx skills</code> is repaired with <code>npx skills</code>; a skill installed with <code>gh skill</code> is repaired with <code>gh skill</code>. Sukiru never writes installer records itself.</p>
+    <p class="copy">A skill installed with <code>npx skills</code> is repaired with <code>npx skills</code>; a skill installed with <code>gh skill</code> is repaired with <code>gh skill</code>. Sukiru never writes installer records itself.</p>
     <div class="code-block" aria-label="Example repair batch"><span class="t">npx skills</span> update find-skills -g -y
 <span class="t">gh skill</span> update pdf --dir ~/.claude/skills</div>
-    <p class="more chevron"><a href="https://github.com/thedavidweng/sukiru/blob/main/docs/adr/0001-pivot-to-zero-ledger-referee.md">Why Sukiru keeps no ledger</a></p>
+    <p class="more chevron"><a href="https://github.com/thedavidweng/sukiru/blob/main/docs/adr/0002-backend-model-ownership-routing.md">How fixes are routed</a></p>
   </div>
 </section>
 
@@ -223,7 +223,7 @@
       </div>
       <div class="card">
         <h3>Native</h3>
-        <p>Pure Swift with system controls only. Follows your appearance and accessibility settings. In English and Simplified Chinese.</p>
+        <p>Uses standard macOS controls and follows your appearance and accessibility settings. In English and Simplified Chinese.</p>
       </div>
       <div class="card">
         <h3>Local &amp; Private</h3>
