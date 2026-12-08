@@ -70,7 +70,7 @@ extension HookQueuedChange {
         case "remove-extension": String(localized: "Remove Extension")
         case "disable-extension": String(localized: "Disable Extension")
         case "enable-extension": String(localized: "Enable Extension")
-        case "remove-leftovers": String(localized: "Producer Cleanup")
+        case "remove-leftovers": String(localized: "Source App Cleanup")
         default: String(localized: "Hook Cleanup")
         }
     }

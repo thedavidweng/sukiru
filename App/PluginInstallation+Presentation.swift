@@ -192,7 +192,7 @@ extension PluginInstallation {
 
     var localizedInstallationStatus: String {
         switch installationStatus {
-        case "installed": String(localized: "Installed payload")
+        case "installed": String(localized: "Installed")
         case "configured": String(localized: "Configured reference")
         case "discovered":
             if host == .cursor || host == .antigravity {
@@ -200,7 +200,7 @@ extension PluginInstallation {
             } else {
                 String(localized: "Discovered local file")
             }
-        case "cached": String(localized: "Cached payload; installation unknown")
+        case "cached": String(localized: "Downloaded, not confirmed installed")
         default: String(localized: "Recorded by host")
         }
     }

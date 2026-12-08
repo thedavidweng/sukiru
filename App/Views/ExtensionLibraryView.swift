@@ -111,7 +111,7 @@ struct ExtensionDetailView: View {
                             Text(verbatim: detail).font(.callout.monospaced())
                         }
                     }
-                    LabeledContent("Producer", value: item.producer)
+                    LabeledContent("Source App", value: item.producer)
                     Text(verbatim: item.path).font(.callout.monospaced())
                     ForEach(item.evidence, id: \.self) { Text(verbatim: $0) }
                 } header: {
@@ -150,12 +150,12 @@ struct ExtensionDetailView: View {
                         .accessibilityIdentifier("sukiru.extensions.remove")
                         .help("Queue this exact entry for reviewed, snapshot-protected removal")
                     if state.producerLeftovers.contains(where: { $0.producer == item.producer }) {
-                        Button("Queue Producer Leftovers", role: .destructive) {
+                        Button("Queue Source App Leftovers", role: .destructive) {
                             state.queueHookProducer(item.producer, disable: false)
                         }
                         .disabled(state.batchMutationInFlight)
                         .accessibilityIdentifier("sukiru.extensions.removeProducer")
-                        .help("Review every hook, extension, and helper this producer left behind")
+                        .help("Review every hook, extension, and helper this app left behind")
                     }
                 }
             }

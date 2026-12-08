@@ -59,7 +59,7 @@ extension BatchCommand {
                 ? String(localized: "hook.warning.editCodex")
                 : String(localized: "hook.warning.edit")
         case .deleteHookHelper(let path, _):
-            return String(localized: "Deletes only the unreferenced producer helper: \(path)")
+            return String(localized: "Deletes only the unused helper file: \(path)")
         case .deleteAgentExtension(let path, _):
             return String(localized: "Deletes only this extension: \(path)")
         case .removeHermesPlugin(let path, _, let name):

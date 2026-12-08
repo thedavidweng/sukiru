@@ -1862,12 +1862,12 @@
         }
       }
     },
-    "Cached payload; installation unknown" : {
+    "Downloaded, not confirmed installed" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "缓存内容；安装状态未知"
+            "value" : "已下载，未确认安装"
           }
         }
       }
@@ -2460,18 +2460,18 @@
         }
       }
     },
-    "Deletes only the unreferenced producer helper: %@" : {
+    "Deletes only the unused helper file: %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deletes only the unreferenced producer helper: %@"
+            "value" : "Deletes only the unused helper file: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅删除未被引用的来源应用辅助文件：%@"
+            "value" : "仅删除未使用的辅助文件：%@"
           }
         }
       }
@@ -3402,12 +3402,12 @@
         }
       }
     },
-    "Inspect the handler, producer evidence, and cleanup options" : {
+    "Inspect the handler, the app that added it, and cleanup options" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看处理器、来源依据和清理选项"
+            "value" : "查看处理器、添加它的应用和清理选项"
           }
         }
       }
@@ -3573,16 +3573,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安装状态"
-          }
-        }
-      }
-    },
-    "Installed payload" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已安装的内容"
           }
         }
       }
@@ -4640,12 +4630,12 @@
         }
       }
     },
-    "Open the official producer migration guide" : {
+    "Open OpenCode's plugin migration guide" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开官方作者迁移指南"
+            "value" : "打开 OpenCode 的插件迁移指南"
           }
         }
       }
@@ -4971,7 +4961,7 @@
         }
       }
     },
-    "Producer" : {
+    "Source App" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -4981,12 +4971,12 @@
         }
       }
     },
-    "Producer Migration Instructions" : {
+    "Plugin Migration Guide" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "作者迁移说明"
+            "value" : "插件迁移指南"
           }
         }
       }
@@ -5113,7 +5103,7 @@
         }
       }
     },
-    "Queue Producer Leftovers" : {
+    "Queue Source App Leftovers" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -5790,12 +5780,12 @@
         }
       }
     },
-    "Review every exact hook entry and removable helper for this producer" : {
+    "Review every hook entry and removable helper this app left behind" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "审核此来源应用的每个钩子条目和可移除辅助文件"
+            "value" : "审阅此来源应用留下的每个钩子条目和可移除的辅助文件"
           }
         }
       }
@@ -6705,12 +6695,12 @@
         }
       }
     },
-    "The installed producer may recreate this hook. Disable the integration in the producer first." : {
+    "The app that added this hook may add it again. Turn off its integration in that app first." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已安装的来源应用可能重新生成此钩子。请先在来源应用中停用集成。"
+            "value" : "添加此钩子的应用可能会再次添加它。请先在该应用中关闭它的集成。"
           }
         }
       }
@@ -6747,12 +6737,12 @@
         }
       }
     },
-    "This hook is read-only. Manage it through its source unit or policy administrator." : {
+    "This hook is read-only. Change it where it was set up, or ask your administrator." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此钩子为只读。请通过所属来源或策略管理员进行管理。"
+            "value" : "此钩子为只读。请在设置它的地方更改，或联系管理员。"
           }
         }
       }
@@ -7273,7 +7263,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If upstream content differs from the on-disk payload, merge-overwrite keeps extra local files but overwrites colliding ones."
+            "value" : "If the upstream files differ from the files on disk, merge-overwrite keeps extra local files but overwrites files with the same name."
           }
         },
         "zh-Hans" : {
@@ -8620,13 +8610,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removes only the reviewed hook entries. An installed producer may recreate them; disable its integration first."
+            "value" : "Removes only the reviewed hook entries. The app that added them may add them again; turn off its integration first."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅移除已审核的钩子条目。已安装的来源应用可能重新生成钩子；请先停用其集成。"
+            "value" : "仅移除已审核的钩子条目。添加它们的应用可能会再次添加；请先关闭它的集成。"
           }
         }
       }
@@ -9377,7 +9367,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This file exports only a named async factory in the v1 style. OpenCode v2 requires a default definition; the current host version and runtime status are not established. Prefer a producer-provided migration. Disabling stops loading and does not restore behavior."
+            "value" : "This file exports only a named async factory in the v1 style. OpenCode v2 requires a default definition; the current host version and runtime status are not established. Prefer a migration from the plugin's author. Disabling stops loading and does not restore behavior."
           }
         },
         "zh-Hans" : {
@@ -11560,7 +11550,7 @@
         }
       }
     },
-    "Producer Cleanup" : {
+    "Source App Cleanup" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -11712,7 +11702,7 @@
         }
       }
     },
-    "Review every hook, extension, and helper this producer left behind" : {
+    "Review every hook, extension, and helper this app left behind" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
