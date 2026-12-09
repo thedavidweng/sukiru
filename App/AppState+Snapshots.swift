@@ -65,11 +65,8 @@ extension AppState {
     /// Deletes batches' snapshots and records. The skills on disk stay as
     /// they are; the batches just can no longer be rolled back.
     func deleteHistory(batchIDs: Set<String>) {
-        guard !batchMutationInFlight, !batchIDs.isEmpty else { return }
-        batchMutationInFlight = true
-        rollbackError = nil
-        let environment = Self.makeEnvironment(roots: projectRoots)
-        Task.detached(priority: .userInitiated) { [weak self] in
+        guard !batchIDs.isEmpty else { return }
+        runHistoryMutation { environment in
             var failure: String?
             let history = ExecutionHistory(environment: environment)
             for batchID in batchIDs.sorted() {
@@ -79,12 +76,7 @@ extension AppState {
                     failure = UserFacingError.message(for: error)
                 }
             }
-            await MainActor.run { [failure] in
-                guard let self else { return }
-                self.batchMutationInFlight = false
-                self.rollbackError = failure
-                self.loadHistory()
-            }
+            return failure
         }
     }
 
@@ -100,17 +92,25 @@ extension AppState {
 
     /// Removes every snapshot and record. The skills on disk stay as they are.
     func clearHistory() {
+        runHistoryMutation { environment in
+            do {
+                try HistoryRetention(environment: environment).clear()
+                return nil
+            } catch {
+                return UserFacingError.message(for: error)
+            }
+        }
+    }
+
+    private func runHistoryMutation(
+        _ mutation: @escaping @Sendable (SukiruEnvironment) -> String?
+    ) {
         guard !batchMutationInFlight else { return }
         batchMutationInFlight = true
         rollbackError = nil
         let environment = Self.makeEnvironment(roots: projectRoots)
         Task.detached(priority: .userInitiated) { [weak self] in
-            var failure: String?
-            do {
-                try HistoryRetention(environment: environment).clear()
-            } catch {
-                failure = UserFacingError.message(for: error)
-            }
+            let failure = mutation(environment)
             await MainActor.run { [failure] in
                 guard let self else { return }
                 self.batchMutationInFlight = false

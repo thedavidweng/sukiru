@@ -43,6 +43,36 @@ struct InstallerStatusSymbol: View {
     }
 }
 
+/// Shared row shell for installer rows: symbol, title, tokened summary, detail, action.
+struct InstallerRowShell<Detail: View, Action: View>: View {
+    let title: Text
+    let token: String
+    let status: InstallerStatus?
+    @ViewBuilder let detail: Detail
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        HStack(spacing: 10) {
+            InstallerStatusSymbol(status: status)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                HStack(spacing: 0) {
+                    AXToken(token: token)
+                    Text(status?.summary ?? String(localized: "capability.checking"))
+                        .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .contain)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                detail
+            }
+            Spacer()
+            action
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 /// The Vercel skills CLI, run through npx. Sukiru never downloads or updates
 /// it on its own: a missing CLI is fetched by the first confirmed batch that
 /// needs it, or ahead of time with Download; Update appears when the
@@ -52,33 +82,23 @@ struct SkillsCLIRow: View {
     let status: InstallerStatus?
 
     var body: some View {
-        HStack(spacing: 10) {
-            InstallerStatusSymbol(status: status)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "skills CLI")
-                HStack(spacing: 0) {
-                    AXToken(token: "sukiru.settings.capability.npx")
-                    Text(status?.summary ?? String(localized: "capability.checking"))
-                        .textSelection(.enabled)
-                }
-                .accessibilityElement(children: .contain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                if let failure = state.skillsFetchFailure {
-                    Text(verbatim: failure)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        InstallerRowShell(
+            title: Text(verbatim: "skills CLI"), token: "sukiru.settings.capability.npx",
+            status: status
+        ) {
+            if let failure = state.skillsFetchFailure {
+                Text(verbatim: failure)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            action
+        } action: {
+            actionView
         }
-        .padding(.vertical, 2)
     }
 
-    @ViewBuilder private var action: some View {
+    @ViewBuilder private var actionView: some View {
         if state.skillsFetchInFlight {
             HStack(spacing: 6) {
                 ProgressView()
@@ -111,40 +131,27 @@ struct InstallerRow: View {
     let status: InstallerStatus?
 
     var body: some View {
-        HStack(spacing: 10) {
-            InstallerStatusSymbol(status: status)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                HStack(spacing: 0) {
-                    AXToken(token: token)
-                    Text(status?.summary ?? String(localized: "capability.checking"))
-                        .textSelection(.enabled)
-                }
-                .accessibilityElement(children: .contain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                if let path = state.installedPath(of: tool) {
-                    Text(verbatim: path)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                if let manager = versionManager {
-                    managerHint(manager)
-                }
-                if let failure = state.installerFailures[tool] {
-                    Text(verbatim: failure)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        InstallerRowShell(title: Text(title), token: token, status: status) {
+            if let path = state.installedPath(of: tool) {
+                Text(verbatim: path)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            Spacer()
-            action
+            if let manager = versionManager {
+                managerHint(manager)
+            }
+            if let failure = state.installerFailures[tool] {
+                Text(verbatim: failure)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.red)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } action: {
+            actionView
         }
-        .padding(.vertical, 2)
     }
 
     /// A missing Node.js on a Mac with a version manager belongs to that
@@ -168,7 +175,7 @@ struct InstallerRow: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private var action: some View {
+    @ViewBuilder private var actionView: some View {
         if state.installerInFlight == tool {
             HStack(spacing: 6) {
                 ProgressView()

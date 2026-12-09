@@ -100,6 +100,33 @@ extension BatchCommandFactory {
                 + "snapshot; the skills they point to are untouched.")
     }
 
+    // MARK: - ownerless direct file operations
+
+    /// Flagged direct deletion of an ownerless skill's directory placements:
+    /// no CLI owns the skill, so cleanup is a file
+    /// operation — explicitly flagged, and always snapshotted before
+    /// execution by the batch pipeline.
+    static func ownerlessCleanups(
+        name: String, paths: [String], finding: Finding
+    ) -> [BatchCommand] {
+        paths.map { path in
+            let argv = FileOperation.deleteDirectory(path).argv
+            return BatchCommand(
+                argv: argv,
+                displayString: "delete directory "
+                    + BatchCommand.display(for: [path])
+                    + " (direct file operation; ownerless skill cleanup)",
+                owningCLI: .file,
+                intent: "Clean up ownerless skill '\(name)' (finding \(finding.ruleID)): "
+                    + "delete \(path) directly, since no official CLI manages this skill.",
+                dangerFlags: [.directFileOperation, .ownerlessCleanup],
+                warning: "Direct file deletion of ownerless skill '\(name)': no CLI owns "
+                    + "this skill. The full payload is captured in the batch snapshot "
+                    + "before deletion."
+            )
+        }
+    }
+
     private static func fileOperation(
         _ operation: FileOperation, display: String, intent: String,
         flags: [DangerFlag], warning: String

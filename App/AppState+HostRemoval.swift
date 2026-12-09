@@ -24,6 +24,24 @@ extension AppState {
         hostRemovalQueue.first { $0.hostID == hostID && $0.bucket == bucket }
     }
 
+    /// Hosts the removal picker can target in one concrete scope.
+    func hostRemovalCandidates(bucket: String, context: HostRemovalContext?) -> [HostSpec] {
+        guard let report, let context else { return [] }
+        return CommandBatchBuilder().hostRemovalCandidates(
+            bucket: bucket, report: report, context: context)
+    }
+
+    /// The concrete removal preview for one host and scope, or nil when it
+    /// cannot be planned.
+    func hostRemovalPlan(
+        hostID: String, bucket: String, context: HostRemovalContext?
+    ) -> HostRemovalPlan? {
+        guard let report, let context else { return nil }
+        return try? CommandBatchBuilder().planHostRemoval(
+            hostID: hostID, bucket: bucket, report: report, context: context,
+            capabilities: capabilities)
+    }
+
     /// Queues a plan's request, replacing an earlier one for the same host
     /// and scope. A plan with problems has nothing to run.
     func queueHostRemoval(_ plan: HostRemovalPlan) {

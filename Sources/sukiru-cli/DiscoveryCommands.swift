@@ -114,7 +114,7 @@ extension CLI {
                 query: try arguments.requiredPositional(),
                 backend: try arguments.enumeration("backend", default: .skillsDotSh),
                 owner: arguments.string("owner"),
-                limit: arguments.integer("limit", default: 20),
+                limit: try arguments.integer("limit", default: 20),
                 output: OutputOptions(arguments))
             try command.validate()
             try await command.run()

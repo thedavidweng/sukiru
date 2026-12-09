@@ -14,7 +14,7 @@ extension PluginInventoryReader {
         let configPath = HostPathResolver.join(root, "config.yaml")
         let config = HostConfigFile.yaml(configPath)
         let enabled = Set(config?.strings(at: ["plugins", "enabled"]) ?? [])
-        return antigravityDirectories(HostPathResolver.join(root, "plugins"), issues: &issues)
+        return pluginDirectories(HostPathResolver.join(root, "plugins"), issues: &issues)
             .compactMap { directory in
                 let identifier = URL(fileURLWithPath: directory).lastPathComponent
                 let manifestPath = HostPathResolver.join(directory, "plugin.yaml")

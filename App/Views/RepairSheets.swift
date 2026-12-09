@@ -17,11 +17,9 @@ struct ArbitrationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.pending.arbitration.title")
-                Text("Resolve Double-Booking")
-                    .font(.headline)
-            }
+            SheetTitle(
+                token: "sukiru.pending.arbitration.title", title: "Resolve Double-Booking"
+            )
             .accessibilityElement(children: .contain)
             if let draft = state.repairDraft {
                 Text("arbitration.explainer \(draft.finding.skillName ?? "-")")
@@ -50,22 +48,22 @@ struct ArbitrationSheet: View {
     /// content resets to upstream, local edits are lost, and the re-install
     /// erases the GitHub frontmatter provenance.
     private var keepVercelChoice: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                state.confirmArbitration(keepVercel: true)
-            } label: {
-                Text("Keep Vercel Ledger")
+        GroupBox {
+            VStack(alignment: .leading, spacing: 6) {
+                Button {
+                    state.confirmArbitration(keepVercel: true)
+                } label: {
+                    Text("Keep Vercel Ledger")
+                }
+                .axButtonToken("sukiru.pending.arbitration.keepVercel")
+                .keyboardShortcut("v", modifiers: [])
+                Text("arbitration.keepVercel.consequence")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .axButtonToken("sukiru.pending.arbitration.keepVercel")
-            .keyboardShortcut("v", modifiers: [])
-            Text("arbitration.keepVercel.consequence")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
     }
 
     /// Keep-github: FIRST the danger-flagged `npx skills remove`
@@ -73,31 +71,31 @@ struct ArbitrationSheet: View {
     /// `gh skill install --force` re-anchoring the recorded provenance;
     /// content resets to the gh-recorded ref, local edits are lost.
     private var keepGitHubChoice: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                state.confirmArbitration(keepVercel: false)
-            } label: {
-                Text("Keep GitHub Ledger")
-            }
-            .axButtonToken(
-                "sukiru.pending.arbitration.keepGitHub", disabled: ghUnavailable
-            )
-            .disabled(ghUnavailable)
-            .keyboardShortcut("g", modifiers: [])
-            Text("arbitration.keepGitHub.consequence")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if ghUnavailable {
-                Text("arbitration.keepGitHub.needsGH")
+        GroupBox {
+            VStack(alignment: .leading, spacing: 6) {
+                Button {
+                    state.confirmArbitration(keepVercel: false)
+                } label: {
+                    Text("Keep GitHub Ledger")
+                }
+                .axButtonToken(
+                    "sukiru.pending.arbitration.keepGitHub", disabled: ghUnavailable
+                )
+                .disabled(ghUnavailable)
+                .keyboardShortcut("g", modifiers: [])
+                Text("arbitration.keepGitHub.consequence")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if ghUnavailable {
+                    Text("arbitration.keepGitHub.needsGH")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -118,12 +116,8 @@ struct AdoptSheet: View {
     var body: some View {
         @Bindable var state = state
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.pending.adopt.title")
-                Text("Adopt into GitHub Ledger")
-                    .font(.headline)
-            }
-            .accessibilityElement(children: .contain)
+            SheetTitle(token: "sukiru.pending.adopt.title", title: "Adopt into GitHub Ledger")
+                .accessibilityElement(children: .contain)
             Text("adopt.explainer")
                 .font(.callout)
                 .foregroundStyle(.secondary)

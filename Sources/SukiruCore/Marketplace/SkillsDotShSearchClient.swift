@@ -59,7 +59,7 @@ public struct SkillsDotShSearchClient: Sendable {
         do {
             response = try JSONDecoder().decode(Response.self, from: data)
         } catch {
-            throw MarketplaceError.malformed(String(describing: error))
+            throw MarketplaceError.malformedDecode(error)
         }
         var seen = Set<String>()
         return response.skills

@@ -47,15 +47,3 @@ struct PluginHealthSection: View {
         }
     }
 }
-
-extension AppState {
-    var visiblePluginFindings: [PluginHealthFinding] {
-        guard healthFocus == nil else { return [] }
-        return (report?.pluginInventory?.healthFindings ?? []).filter { finding in
-            guard let filter = healthWorkspaceFilter else { return true }
-            let scope =
-                finding.scopeRoot == environment.home ? "user" : "project:\(finding.scopeRoot)"
-            return filter == scope
-        }
-    }
-}

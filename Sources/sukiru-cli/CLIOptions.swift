@@ -2,6 +2,12 @@ import Darwin
 import Foundation
 import SukiruCore
 
+private struct HostSelection {
+    let workspaces: [Workspace]
+    let workspaceIDs: Set<String>
+    let skills: [Skill]
+}
+
 struct ScopeOptions {
     var roots: [String] = []
     var scope: Scope = .all
@@ -20,14 +26,26 @@ struct ScopeOptions {
     var mutationRequest: ScanRequest { ScanRequest(explicitRoots: roots, scope: .all) }
 
     func skills(in report: ScanReport) -> [Skill] {
+        hostSelection(in: report).skills
+    }
+
+    private func hostSelection(in report: ScanReport) -> HostSelection {
         let scoped = report.skills.filter { scope == .all || $0.scope == scope }
-        guard host != nil else { return scoped }
-        let paths = selectedWorkspaces(in: report).map(\.root)
-        return scoped.filter { skill in
-            skill.placements.contains { placement in
-                paths.contains { placement.path.hasPrefix($0 + "/") }
-            }
+        guard host != nil else {
+            return HostSelection(
+                workspaces: report.workspaces, workspaceIDs: Set(report.workspaces.map(\.id)),
+                skills: scoped)
         }
+        let workspaces = selectedWorkspaces(in: report)
+        let paths = workspaces.map(\.root)
+        return HostSelection(
+            workspaces: workspaces,
+            workspaceIDs: Set(workspaces.map(\.id)),
+            skills: scoped.filter { skill in
+                skill.placements.contains { placement in
+                    paths.contains { placement.path.hasPrefix($0 + "/") }
+                }
+            })
     }
 
     func selectedWorkspaces(in report: ScanReport) -> [Workspace] {
@@ -44,19 +62,21 @@ struct ScopeOptions {
     }
 
     func findings(in report: ScanReport) -> [Finding] {
+        findings(in: report, selection: hostSelection(in: report))
+    }
+
+    private func findings(in report: ScanReport, selection: HostSelection) -> [Finding] {
         let scoped = report.findings.filter { finding in
             report.workspaces.contains { $0.id == finding.workspaceID && scope.includes($0.kind) }
         }
         guard host != nil else { return scoped }
-        let selected = skills(in: report)
-        let selectedIDs = Set(selectedWorkspaces(in: report).map(\.id))
         return scoped.filter { finding in
             guard let workspace = report.workspaces.first(where: { $0.id == finding.workspaceID })
             else { return false }
             if finding.skillName == nil {
-                return selectedIDs.contains(workspace.id)
+                return selection.workspaceIDs.contains(workspace.id)
             }
-            return selected.contains { skill in
+            return selection.skills.contains { skill in
                 skill.name == finding.skillName
                     && skill.placements.contains { $0.path.hasPrefix(workspace.root + "/") }
             }
@@ -90,12 +110,12 @@ struct ScopeOptions {
                 hooks: inventory.hooks.filter { $0.source.host == hookHost },
                 issues: inventory.issues.filter { $0.host == hookHost })
         }
-        let selectedFindings = findings(in: report)
-        let contextIDs = Set(
-            selectedWorkspaces(in: report).map(\.id) + selectedFindings.map(\.workspaceID))
+        let selection = hostSelection(in: report)
+        let selectedFindings = findings(in: report, selection: selection)
+        let contextIDs = Set(selection.workspaceIDs + selectedFindings.map(\.workspaceID))
         let workspaces = report.workspaces.filter { contextIDs.contains($0.id) }
         return ScanReport(
-            workspaces: workspaces, skills: skills(in: report), findings: selectedFindings,
+            workspaces: workspaces, skills: selection.skills, findings: selectedFindings,
             // Ownership ledgers are shared across Hosts and live outside Skills directories.
             issues: report.issues, lockExtras: report.lockExtras,
             pluginInventory: plugins, hookInventory: hooks,
@@ -171,6 +191,8 @@ struct MutationOptions {
             ).execute(
                 batch: batch.transitioned(to: .reviewed), report: report,
                 effectsApproved: confirmDangerous)
+        } catch let error as PostExecutionError {
+            throw CLIError(error.message)
         } catch let error as ExecutionError {
             throw CLIError(error.message)
         } catch let error as BatchTransitionError {
@@ -261,7 +283,7 @@ extension MutationOptions {
         dryRun = arguments.flag("dry-run")
         yes = arguments.flag("yes")
         confirmDangerous = arguments.flag("confirm-dangerous")
-        commandTimeout = arguments.double("command-timeout")
+        commandTimeout = try arguments.double("command-timeout")
         try validate()
     }
 }

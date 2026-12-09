@@ -61,7 +61,7 @@ extension LineParser {
                 continue
             }
             if trimmed.hasPrefix("!!") {
-                let (tag, rest) = try explicitTag(from: trimmed, line: nextLine)
+                let (tag, rest) = try YAMLExplicitTag.parse(from: trimmed, line: nextLine)
                 ops.tag = tag
                 text = rest
                 continue
@@ -114,29 +114,12 @@ extension LineParser {
     mutating func apply(ops: PendingOps, to node: YAMLNode) throws -> YAMLNode {
         var result = node
         if let tag = ops.tag {
-            result = try applyTag(tag, to: result)
+            result = try YAMLExplicitTag.apply(tag, to: result)
         }
         if let anchor = ops.anchor {
             anchors[anchor] = result
         }
         return result
-    }
-
-    private func applyTag(_ tag: YAMLTag, to node: YAMLNode) throws -> YAMLNode {
-        switch node {
-        case .scalar(let scalar):
-            if tag == .bool {
-                let valid = YAMLTagResolution.boolNames.contains(scalar.string)
-                if !valid {
-                    throw YAMLError("invalid !!bool value: \(scalar.string)")
-                }
-            }
-            return .scalar(YAMLScalar(scalar.string, tag: tag))
-        case .mapping where tag == .map, .sequence where tag == .seq:
-            return node
-        default:
-            throw YAMLError("mismatched explicit tag \(tag.rawValue)")
-        }
     }
 
     /// Parses a quoted or flow scalar that may span lines. Flow-level
@@ -208,49 +191,7 @@ extension LineParser {
 
     /// Bracket depth ignoring quoted sections (multiline gate).
     static func bracketDepth(of text: String) -> Int {
-        var tracker = BracketTracker()
-        for char in text {
-            tracker.feed(char)
-        }
-        return tracker.depth
-    }
-
-    /// Character-level bracket tracking with quote awareness.
-    private struct BracketTracker {
-        var depth = 0
-        var inSingle = false
-        var inDouble = false
-        var escaped = false
-
-        mutating func feed(_ char: Character) {
-            if escaped {
-                escaped = false
-                return
-            }
-            if inSingle || inDouble {
-                feedQuoted(char)
-                return
-            }
-            switch char {
-            case "'": inSingle = true
-            case "\"": inDouble = true
-            case "{", "[": depth += 1
-            case "}", "]": depth -= 1
-            default: break
-            }
-        }
-
-        private mutating func feedQuoted(_ char: Character) {
-            if inSingle {
-                if char == "'" { inSingle = false }
-                return
-            }
-            if char == "\\" {
-                escaped = true
-            } else if char == "\"" {
-                inDouble = false
-            }
-        }
+        YAMLFlowDepth.depth(of: text)
     }
 
     func resolveAliases(in node: YAMLNode, line: Int) throws -> YAMLNode {
@@ -286,30 +227,6 @@ extension LineParser {
         return name
     }
 
-    func explicitTag(from text: String, line: Int) throws -> (YAMLTag, String) {
-        // Text starts with `!!`.
-        var name = ""
-        var cursor = text.index(text.startIndex, offsetBy: 2)
-        while cursor < text.endIndex {
-            let char = text[cursor]
-            let valid = char.isLetter || char.isNumber || char == "-" || char == "_"
-            guard valid else { break }
-            name.append(char)
-            cursor = text.index(after: cursor)
-        }
-        let rest = String(text[cursor...]).trimmingCharacters(in: .whitespaces)
-        switch name {
-        case "str": return (.str, rest)
-        case "bool": return (.bool, rest)
-        case "int": return (.int, rest)
-        case "float": return (.float, rest)
-        case "null": return (.null, rest)
-        case "seq": return (.seq, rest)
-        case "map": return (.map, rest)
-        default: throw YAMLError("line \(line): unsupported tag !!\(name)")
-        }
-    }
-
     func plainNode(_ text: String) -> YAMLNode {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         return .scalar(YAMLScalar(trimmed, tag: YAMLTagResolution.resolve(plain: trimmed)))
@@ -317,62 +234,17 @@ extension LineParser {
 
     /// Strips a trailing ` #comment` (hash preceded by separation space).
     func stripComment(_ text: String) -> String {
-        var state = CommentScan()
+        var separated = false
         var cursor = text.startIndex
         while cursor < text.endIndex {
             let char = text[cursor]
-            state.consume(char, next: peekNextChar(text, after: cursor))
-            if !state.quoted && char == "#" && state.separated {
+            if char == "#", separated {
                 let head = String(text[..<cursor])
                 return head.trimmingCharacters(in: .whitespaces)
             }
-            let isSpace = char == " " || char == "\t"
-            state.separated = isSpace && !state.quoted
+            separated = char == " " || char == "\t"
             cursor = text.index(after: cursor)
         }
         return text.trimmingCharacters(in: .whitespaces)
-    }
-
-    private func peekNextChar(_ text: String, after cursor: String.Index) -> Character? {
-        let next = text.index(after: cursor)
-        guard next < text.endIndex else { return nil }
-        return text[next]
-    }
-
-    /// Quote/escape tracking for comment scans.
-    private struct CommentScan {
-        var inSingle = false
-        var inDouble = false
-        var escaped = false
-        var separated = false
-        var quoted: Bool { inSingle || inDouble }
-
-        mutating func consume(_ char: Character, next: Character?) {
-            if escaped {
-                escaped = false
-                return
-            }
-            if inSingle {
-                if char == "'" && next != "'" {
-                    inSingle = false
-                }
-                return
-            }
-            if inDouble {
-                if char == "\\" {
-                    escaped = true
-                    return
-                }
-                if char == "\"" {
-                    inDouble = false
-                }
-                return
-            }
-            if char == "'" {
-                inSingle = true
-            } else if char == "\"" {
-                inDouble = true
-            }
-        }
     }
 }

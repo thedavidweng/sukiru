@@ -18,14 +18,11 @@ enum BatchCommandFactory {
         names: [String], scope: Scope, reason: String, workingDirectory: String? = nil
     ) -> BatchCommand {
         let argv = ["npx", "skills", "update"] + names + [scope == .user ? "-g" : "-p", "-y"]
-        return BatchCommand(
+        return command(
             argv: argv,
-            displayString: BatchCommand.display(for: argv),
             owningCLI: .vercel,
             intent: "Update \(quoted(names)) through the Vercel CLI (\(reason)): "
                 + "refresh the ledger-owned copies.",
-            dangerFlags: [],
-            warning: nil,
             workingDirectory: workingDirectory
         )
     }
@@ -63,13 +60,10 @@ enum BatchCommandFactory {
             argv.append("-g")
         }
         argv.append("-y")
-        return BatchCommand(
+        return command(
             argv: argv,
-            displayString: BatchCommand.display(for: argv),
             owningCLI: .vercel,
             intent: intent,
-            dangerFlags: [],
-            warning: nil,
             consequence: consequence,
             workingDirectory: workingDirectory
         )
@@ -90,6 +84,37 @@ enum BatchCommandFactory {
         vercelRemove(
             names: [name], agents: [], scope: scope, atRisk: atRisk, intent: intent,
             consequence: consequence, workingDirectory: workingDirectory)
+    }
+
+    static func vercelRemove(
+        names: [String], agents: [String], scope: Scope, atRisk: [AtRiskSkill],
+        intent: String, consequence: CommandConsequence? = nil,
+        workingDirectory: String? = nil, captureRoots: [String]? = nil,
+        sharedCopyWarning: String? = nil
+    ) -> BatchCommand {
+        var argv = ["npx", "skills", "remove"] + names
+        if !agents.isEmpty { argv += ["-a"] + agents }
+        if scope == .user {
+            argv.append("-g")
+        } else if !agents.isEmpty {
+            argv.append("-p")
+        }
+        argv.append("-y")
+        return command(
+            argv: argv,
+            owningCLI: .vercel,
+            intent: intent,
+            dangerFlags: [.dangerousDeletion],
+            warning: [
+                dangerousDeletionWarning(name: names.joined(separator: ", "), atRisk: atRisk),
+                sharedCopyWarning
+            ]
+            .compactMap { $0 }.joined(separator: " "),
+            atRiskSkills: atRisk,
+            consequence: consequence,
+            workingDirectory: workingDirectory,
+            captureRoots: captureRoots
+        )
     }
 
     /// The skills a name-based `npx skills remove` of `skill` endangers:
@@ -125,14 +150,11 @@ enum BatchCommandFactory {
     /// applies, so `--all` only skips the confirmation.
     static func githubUpdate(names: [String], dir: String, reason: String) -> BatchCommand {
         let argv = ["gh", "skill", "update"] + names + ["--all", "--dir", dir]
-        return BatchCommand(
+        return command(
             argv: argv,
-            displayString: BatchCommand.display(for: argv),
             owningCLI: .github,
             intent: "Update \(quoted(names)) through the GitHub CLI (\(reason)): "
                 + "gh skill update, narrowly scoped to \(dir).",
-            dangerFlags: [],
-            warning: nil,
             consequence: .recordsInVercelGlobalLock
         )
     }
@@ -160,13 +182,10 @@ enum BatchCommandFactory {
             argv += ["--pin", pinRef]
         }
         argv += ["--force", "--dir", dir]
-        return BatchCommand(
+        return command(
             argv: argv,
-            displayString: BatchCommand.display(for: argv),
             owningCLI: .github,
             intent: intent,
-            dangerFlags: [],
-            warning: nil,
             consequence: consequence
         )
     }
@@ -180,43 +199,13 @@ enum BatchCommandFactory {
     /// and keeps the pin.
     static func githubUnpin(names: [String], dir: String, reason: String) -> BatchCommand {
         let argv = ["gh", "skill", "update"] + names + ["--unpin", "--all", "--dir", dir]
-        return BatchCommand(
+        return command(
             argv: argv,
-            displayString: BatchCommand.display(for: argv),
             owningCLI: .github,
             intent: "Unpin \(quoted(names)) through the GitHub CLI (\(reason)): "
                 + "gh skill update --unpin, narrowly scoped to \(dir).",
-            dangerFlags: [],
-            warning: nil,
             consequence: .unpinsAndUpdates
         )
-    }
-
-    // MARK: - ownerless direct file operations
-
-    /// Flagged direct deletion of an ownerless skill's directory placements:
-    /// no CLI owns the skill, so cleanup is a file
-    /// operation — explicitly flagged, and always snapshotted before
-    /// execution by the batch pipeline.
-    static func ownerlessCleanups(
-        name: String, paths: [String], finding: Finding
-    ) -> [BatchCommand] {
-        paths.map { path in
-            let argv = FileOperation.deleteDirectory(path).argv
-            return BatchCommand(
-                argv: argv,
-                displayString: "delete directory "
-                    + BatchCommand.display(for: [path])
-                    + " (direct file operation; ownerless skill cleanup)",
-                owningCLI: .file,
-                intent: "Clean up ownerless skill '\(name)' (finding \(finding.ruleID)): "
-                    + "delete \(path) directly, since no official CLI manages this skill.",
-                dangerFlags: [.directFileOperation, .ownerlessCleanup],
-                warning: "Direct file deletion of ownerless skill '\(name)': no CLI owns "
-                    + "this skill. The full payload is captured in the batch snapshot "
-                    + "before deletion."
-            )
-        }
     }
 
     // MARK: - new installs
@@ -255,14 +244,11 @@ enum BatchCommandFactory {
             projectRoot = root
         }
         argv.append("-y")
-        return BatchCommand(
+        return command(
             argv: argv,
-            displayString: BatchCommand.display(for: argv),
             owningCLI: .vercel,
             intent: "Install new skills \(quoted(skills)) from \(repo) into the Vercel ledger"
                 + " (installer choice: npx skills add).",
-            dangerFlags: [],
-            warning: nil,
             consequence: .entersVercelLedger,
             workingDirectory: projectRoot
         )
@@ -298,14 +284,11 @@ enum BatchCommandFactory {
             argv.append("--pin")
             argv.append(pinRef)
         }
-        return BatchCommand(
+        return command(
             argv: argv,
-            displayString: BatchCommand.display(for: argv),
             owningCLI: .github,
             intent: "Install new skill '\(skill)' from \(repo) into the GitHub ledger"
                 + " (installer choice: gh skill install, agent \(agent)).",
-            dangerFlags: [],
-            warning: nil,
             consequence: .writesGitHubProvenance(agent: agent, pinRef: pinRef),
             workingDirectory: projectRoot
         )
@@ -326,5 +309,35 @@ enum BatchCommandFactory {
             repo = String(repo.dropLast(4))
         }
         return repo
+    }
+
+    /// `gh skill install` needs the exact SKILL.md path, not a bare directory.
+    static func githubInstallPath(_ path: String) -> String {
+        path.hasSuffix(".md") ? path : path + "/SKILL.md"
+    }
+
+    private static func command(
+        argv: [String],
+        owningCLI: OwningCLI,
+        intent: String,
+        dangerFlags: [DangerFlag] = [],
+        warning: String? = nil,
+        atRiskSkills: [AtRiskSkill] = [],
+        consequence: CommandConsequence? = nil,
+        workingDirectory: String? = nil,
+        captureRoots: [String]? = nil
+    ) -> BatchCommand {
+        BatchCommand(
+            argv: argv,
+            displayString: BatchCommand.display(for: argv),
+            owningCLI: owningCLI,
+            intent: intent,
+            dangerFlags: dangerFlags,
+            warning: warning,
+            atRiskSkills: atRiskSkills,
+            consequence: consequence,
+            workingDirectory: workingDirectory,
+            captureRoots: captureRoots
+        )
     }
 }

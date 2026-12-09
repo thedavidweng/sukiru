@@ -6,25 +6,13 @@ extension PluginLifecyclePlanner {
     func hermesCapabilities(
         probe: PluginLifecycleProbe, version: String
     ) throws -> PluginLifecycleCapabilities {
-        var native: [String] = []
-        var limits: [String: String] = [:]
         let empty = PluginInventory(installations: [], marketplaces: [], issues: [])
-        for action in Self.hermesActions {
-            let request = PluginLifecycleRequest(
-                host: .hermes, action: action,
-                target: action == "check" ? "*" : "plugin", scope: "user",
-                scopeRoot: environment.home)
-            if let limit = hermesLimitation(request, version: version, inventory: empty) {
-                limits[action] = limit
-            } else {
-                do {
-                    try hermesHelp(probe: probe)
-                    native.append(action)
-                } catch { limits[action] = error.localizedDescription }
-            }
-        }
-        return PluginLifecycleCapabilities(
-            host: .hermes, version: version, nativeCandidates: native, limits: limits)
+        return probedCapabilities(
+            host: .hermes, version: version,
+            plan: LifecycleProbePlan(
+                actions: Self.hermesActions, target: { $0 == "check" ? "*" : "plugin" },
+                probe: { _ in try hermesHelp(probe: probe) }),
+            limitation: { hermesLimitation($0, version: version, inventory: empty) })
     }
 
     /// The subcommands Sukiru runs must all appear in the parent `hermes plugins --help`.

@@ -9,7 +9,7 @@ extension PluginInventoryReader {
         let local = HostPathResolver.join(root, "local")
         for name in cursorChildren(local, issues: &issues) {
             let path = HostPathResolver.join(local, name)
-            guard cursorContained(path, in: local) else {
+            guard PathContainment.contains(path, in: local) else {
                 issues.append(
                     Issue(
                         kind: "plugin-containment", path: path,
@@ -28,7 +28,7 @@ extension PluginInventoryReader {
                 let pluginRoot = HostPathResolver.join(sourceRoot, name)
                 for version in cursorChildren(pluginRoot, issues: &issues) {
                     let path = HostPathResolver.join(pluginRoot, version)
-                    guard cursorContained(path, in: cache) else { continue }
+                    guard PathContainment.contains(path, in: cache) else { continue }
                     let payload = cursorPayload(
                         path, source: source, status: "cached", issues: &issues)
                     if let plugin = payload {
@@ -47,7 +47,7 @@ extension PluginInventoryReader {
         let manifestPath =
             FileManager.default.fileExists(atPath: native)
             ? native : HostPathResolver.join(path, "plugin.json")
-        guard cursorContained(manifestPath, in: path),
+        guard PathContainment.contains(manifestPath, in: path),
             let manifest = json(manifestPath, issues: &issues)
         else { return nil }
         guard let name = manifest["name"] as? String, !name.isEmpty else {
@@ -66,12 +66,6 @@ extension PluginInventoryReader {
                 path: path, manifest: manifest, native: format == "cursor-plugin", issues: &issues),
             installationStatus: status, format: format,
             details: PluginManifestDetails(manifest, root: path))
-    }
-
-    func cursorContained(_ path: String, in root: String) -> Bool {
-        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-        let boundary = URL(fileURLWithPath: root).resolvingSymlinksInPath().standardizedFileURL.path
-        return resolved == boundary || resolved.hasPrefix(boundary + "/")
     }
 
     func cursorChildren(_ path: String, issues: inout [Issue]) -> [String] {

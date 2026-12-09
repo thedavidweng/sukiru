@@ -84,13 +84,23 @@ public struct RollbackRecord: Codable, Equatable, Sendable {
 public struct Rollback: Sendable {
     private let environment: SukiruEnvironment
     private let dateProvider: @Sendable () -> Date
+    private let beforeLock: @Sendable () -> Void
 
     public init(
         environment: SukiruEnvironment,
         dateProvider: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.init(environment: environment, dateProvider: dateProvider, beforeLock: {})
+    }
+
+    init(
+        environment: SukiruEnvironment,
+        dateProvider: @escaping @Sendable () -> Date,
+        beforeLock: @escaping @Sendable () -> Void
+    ) {
         self.environment = environment
         self.dateProvider = dateProvider
+        self.beforeLock = beforeLock
     }
 
     /// Rolls a batch back to its pre-execution state.
@@ -116,18 +126,18 @@ public struct Rollback: Sendable {
             environment.home, "Library/Application Support/Sukiru")
         let recordDirectory = HostPathResolver.join(appSupport, "executions/" + batchID)
         let recordPath = HostPathResolver.join(recordDirectory, "record.json")
-        let record = try loadRecord(batchID: batchID, path: recordPath)
+        var record = try loadRecord(batchID: batchID, path: recordPath)
         let rollbackPath = HostPathResolver.join(recordDirectory, "rollback.json")
-        let hasRollbackRecord = FileManager.default.fileExists(atPath: rollbackPath)
-        if record.batchStatus == .rolledBack || hasRollbackRecord {
-            throw RollbackError.alreadyRolledBack(batchID)
-        }
+        try validateNotRolledBack(record, batchID: batchID, rollbackPath: rollbackPath)
 
         // Serialize with executions: a batch mid-flight is never rolled
         // back.
         let lock = ExecutionLock(path: HostPathResolver.join(appSupport, "execution.lock"))
+        beforeLock()
         try lock.acquire()
         defer { lock.release() }
+        record = try loadRecord(batchID: batchID, path: recordPath)
+        try validateNotRolledBack(record, batchID: batchID, rollbackPath: rollbackPath)
 
         let store = SnapshotStore(environment: environment)
         let manifest = try store.load(id: record.snapshotID)
@@ -163,6 +173,15 @@ public struct Rollback: Sendable {
             to: URL(fileURLWithPath: rollbackPath), options: .atomic)
         try markRolledBack(record, recordPath: recordPath)
         return (preview, result)
+    }
+
+    private func validateNotRolledBack(
+        _ record: ExecutionRecord, batchID: String, rollbackPath: String
+    ) throws {
+        let rollbackRecordExists = FileManager.default.fileExists(atPath: rollbackPath)
+        if record.batchStatus == .rolledBack || rollbackRecordExists {
+            throw RollbackError.alreadyRolledBack(batchID)
+        }
     }
 
     private func validateChoices(

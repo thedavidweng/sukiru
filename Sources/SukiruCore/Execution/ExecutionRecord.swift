@@ -92,6 +92,14 @@ public struct CommandExecution: Codable, Equatable, Sendable {
     }
 }
 
+/// The batch's terminal status from command outcomes plus post-execution evidence.
+func terminalStatus(
+    commands: [CommandExecution], fileEvidenceFailure: String?, scanFailure: String?
+) -> BatchStatus {
+    fileEvidenceFailure == nil && scanFailure == nil
+        && commands.allSatisfy { $0.status == .succeeded } ? .succeeded : .failed
+}
+
 /// The batch-level execution record — the index of a batch's transcript.
 ///
 /// Persisted as `record.json` inside `recordDirectory`
@@ -179,8 +187,9 @@ public struct ExecutionRecord: Codable, Equatable, Sendable {
     ) throws -> ExecutionRecord {
         let record = ExecutionRecord(
             schemaVersion: schemaVersion, batchID: batchID, snapshotID: snapshotID,
-            batchStatus: fileEvidenceFailure != nil || scanFailure != nil
-                || !commands.allSatisfy({ $0.status == .succeeded }) ? .failed : .succeeded,
+            batchStatus: terminalStatus(
+                commands: commands, fileEvidenceFailure: fileEvidenceFailure,
+                scanFailure: scanFailure),
             commandTimeoutSeconds: commandTimeoutSeconds,
             startedAt: startedAt, endedAt: endedAt, durationSeconds: durationSeconds,
             recordDirectory: recordDirectory, commands: commands, diff: diff,

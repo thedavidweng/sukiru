@@ -10,11 +10,7 @@ struct PluginLibraryView: View {
     private var host: PluginHost { state.pluginHost }
 
     private var installations: [PluginInstallation] {
-        state.pluginInstallations(for: host).filter { plugin in
-            filter.isEmpty || title(plugin).localizedCaseInsensitiveContains(filter)
-                || plugin.identifier.localizedCaseInsensitiveContains(filter)
-                || (plugin.sourceTitle?.localizedCaseInsensitiveContains(filter) ?? false)
-        }.sorted { title($0).localizedStandardCompare(title($1)) == .orderedAscending }
+        state.filteredPluginInstallations(for: host, filter: filter)
     }
 
     /// The listing that names a plugin, when the inventory holds a match; a
@@ -27,13 +23,8 @@ struct PluginLibraryView: View {
         listing(plugin)?.title ?? plugin.displayName
     }
 
-    /// User scope first, then each added project, matching the Skills Library.
     private var groups: [(root: String, plugins: [PluginInstallation])] {
-        let home = state.environment.home
-        let byRoot = Dictionary(grouping: installations, by: \.scopeRoot)
-        return byRoot.keys.sorted { lhs, rhs in
-            lhs == home || (rhs != home && lhs < rhs)
-        }.map { ($0, byRoot[$0] ?? []) }
+        state.pluginInstallationGroups(for: host, filter: filter)
     }
 
     private var marketplaces: [PluginMarketplace] {
@@ -54,7 +45,7 @@ struct PluginLibraryView: View {
             }
         }
         .task(id: showsMarketplace && host == .cursor) {
-            if showsMarketplace, host == .cursor, !state.cursorCatalog.loaded {
+            if showsMarketplace, host == .cursor, state.cursorCatalog.phase.catalog == nil {
                 state.loadCursorMarketplaces()
             }
         }
@@ -208,7 +199,7 @@ struct PluginLibraryView: View {
     }
 
     private var issues: [PluginInventoryIssue] {
-        (state.report?.pluginInventory?.issues ?? []).filter { $0.host == host }
+        state.pluginInventoryIssues(for: host)
     }
 
     private func header(root: String, count: Int) -> some View {
@@ -233,30 +224,13 @@ private struct PluginRow: View {
 
     /// Laid out like a Marketplace listing, so both tabs read the same.
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            PluginLogo(address: listing?.logo ?? plugin.logo, size: 28)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(verbatim: listing?.title ?? plugin.displayName)
-                        .font(.body.weight(.semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    enablement
-                }
-                if let summary = plugin.summary {
-                    Text(verbatim: summary)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .help(summary)
-                }
-                if !details.isEmpty {
-                    Text(verbatim: details.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
+        PluginRowChrome(
+            logoAddress: listing?.logo ?? plugin.logo,
+            title: listing?.title ?? plugin.displayName,
+            summary: plugin.summary,
+            details: details
+        ) {
+            enablement
         }
         .accessibilityIdentifier("sukiru.plugins.row.\(plugin.id)")
     }
@@ -282,26 +256,5 @@ private struct PluginRow: View {
                 .lineLimit(1)
                 .help(plugin.fixedEnablementReason)
         }
-    }
-}
-
-extension AppState {
-    func pluginInstallations(for host: PluginHost) -> [PluginInstallation] {
-        (report?.pluginInventory?.installations ?? []).filter { $0.host == host }
-    }
-
-    /// The listing whose name and icon describe an installation, when a catalog
-    /// names it; see `PluginInventory.catalogEntry(for:)`.
-    func pluginListing(for plugin: PluginInstallation) -> PluginCatalogEntry? {
-        report?.pluginInventory?.catalogEntry(for: plugin)
-    }
-
-    var selectedPlugins: [PluginInstallation] {
-        pluginInstallations(for: pluginHost).filter { selectedPluginIDs.contains($0.id) }
-    }
-
-    /// The plugin the inspector shows; none while several are selected.
-    var selectedPlugin: PluginInstallation? {
-        selectedPluginIDs.count == 1 ? selectedPlugins.first : nil
     }
 }

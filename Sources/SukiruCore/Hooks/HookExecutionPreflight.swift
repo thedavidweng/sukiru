@@ -15,9 +15,9 @@ enum HookExecutionPreflight {
         let inventory = HookInventoryReader(environment: environment).read(
             ScanRequest(), plugins: plugins)
         let ids = Set(batch.findingRefs.filter { $0.ruleID == "hook-cleanup" }.map(\.findingID))
-        let edits = batch.findingRefs.filter { $0.ruleID == HookCleanupPlanner.editRuleID }
-            .compactMap {
-                try? JSONDecoder().decode(HookCleanupRequest.self, from: Data($0.findingID.utf8))
+        let edits = try batch.findingRefs.filter { $0.ruleID == HookCleanupPlanner.editRuleID }
+            .map {
+                try JSONDecoder().decode(HookCleanupRequest.self, from: Data($0.findingID.utf8))
             }
         let sweeps = batch.findingRefs.filter { $0.ruleID == HookCleanupPlanner.sweepRuleID }.map {
             HookCleanupRequest(action: HookCleanupPlanner.sweepAction, producer: $0.findingID)

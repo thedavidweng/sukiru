@@ -23,7 +23,7 @@ extension PluginInventoryReader {
         let locations = antigravityLocations(roots: roots, scope: scope)
         for (location, root) in locations {
             let direct = HostPathResolver.join(location, "plugins")
-            var discoveries = antigravityDirectories(direct, issues: &issues).map { ($0, direct) }
+            var discoveries = pluginDirectories(direct, issues: &issues).map { ($0, direct) }
             var configs = Set<String>()
             discoveries += antigravityConfiguredPlugins(
                 HostPathResolver.join(location, "plugins.json"),
@@ -44,7 +44,7 @@ extension PluginInventoryReader {
         preferences: [String: Any]?, issues: inout [Issue]
     ) -> PluginInstallation? {
         guard let manifestPath = antigravityManifest(path, issues: &issues),
-            antigravityContained(manifestPath, root: path, issues: &issues),
+            requirePluginContainment(manifestPath, root: path, issues: &issues),
             let manifest = json(manifestPath, issues: &issues, jsonc: true)
         else { return nil }
         let name = URL(fileURLWithPath: path).lastPathComponent
@@ -122,7 +122,7 @@ extension PluginInventoryReader {
                 }
                 directory = HostPathResolver.join(root, name)
             }
-            guard antigravityContained(directory, root: root, issues: &issues),
+            guard requirePluginContainment(directory, root: root, issues: &issues),
                 let files = try? FileManager.default.contentsOfDirectory(atPath: directory),
                 let file = files.sorted().first(where: { $0.lowercased() == "plugin.json" })
             else { continue }
@@ -131,7 +131,7 @@ extension PluginInventoryReader {
         return nil
     }
 
-    func antigravityDirectories(_ directory: String, issues: inout [Issue]) -> [String] {
+    func pluginDirectories(_ directory: String, issues: inout [Issue]) -> [String] {
         guard FileManager.default.fileExists(atPath: directory) else { return [] }
         do {
             return try FileManager.default.contentsOfDirectory(atPath: directory)
@@ -144,10 +144,8 @@ extension PluginInventoryReader {
         }
     }
 
-    func antigravityContained(_ path: String, root: String, issues: inout [Issue]) -> Bool {
-        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-        let boundary = URL(fileURLWithPath: root).resolvingSymlinksInPath().standardizedFileURL.path
-        guard resolved == boundary || resolved.hasPrefix(boundary + "/") else {
+    func requirePluginContainment(_ path: String, root: String, issues: inout [Issue]) -> Bool {
+        guard PathContainment.contains(path, in: root) else {
             issues.append(
                 Issue(
                     kind: "plugin-containment", path: path,

@@ -42,7 +42,7 @@ enum AgentExtensionMutation {
                 withIntermediateDirectories: true)
             try result.write(to: URL(fileURLWithPath: path), options: .atomic)
         } else {
-            try CodexPluginEnablement.writeAtomically(result, to: path)
+            try AtomicFileWriter.writeAtomically(result, to: path)
         }
     }
 

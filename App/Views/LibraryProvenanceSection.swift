@@ -130,7 +130,7 @@ struct LibraryProvenanceSection: View {
                     .help("library.unpin.help")
                 } else if offered {
                     Button("Pin…") {
-                        state.pinSheetSkill = skill
+                        state.librarySheet = .pin(skill)
                     }
                     .controlSize(.small)
                     .axButtonToken("sukiru.library.detail.pin")

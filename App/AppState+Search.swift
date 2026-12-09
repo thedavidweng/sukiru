@@ -19,6 +19,13 @@ enum SearchPhase: Equatable {
     }
 }
 
+enum SearchPreviewPhase {
+    case idle
+    case loading
+    case loaded(SkillPreview)
+    case unavailable
+}
+
 /// The owner filter, a token in the search field (like Mail's "From:")
 /// rather than a second text field.
 struct SearchOwnerToken: Identifiable, Hashable {
@@ -124,6 +131,33 @@ extension AppState {
         searchPhase = .failed(message)
     }
 
+    /// Searches once typing pauses, waiting less as the query grows.
+    func scheduleSearch() {
+        searchDebounceTask?.cancel()
+        let delay = max(150, 350 - searchQuery.count * 50)
+        searchDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.performSearch(skippingRepeat: true)
+        }
+    }
+
+    func submitSearch() {
+        searchDebounceTask?.cancel()
+        performSearch()
+    }
+
+    /// Picking an owner consumes its typed text; both backends filter by one owner.
+    func normalizeSearchOwnerTokens(added: Bool) {
+        if added {
+            searchQuery = ""
+        }
+        if searchOwnerTokens.count > 1 {
+            searchOwnerTokens = Array(searchOwnerTokens.suffix(1))
+        }
+        scheduleSearch()
+    }
+
     /// The owner filter's login, nil without a token.
     var searchOwner: String? {
         searchOwnerTokens.last?.login
@@ -143,15 +177,14 @@ extension AppState {
         guard selection != selectedSearchResultIDs else { return }
         selectedSearchResultIDs = selection
         searchPreviewGeneration += 1
-        searchPreview = nil
-        searchPreviewLoading = false
+        searchPreviewPhase = .idle
         guard let result = selectedSearchResult() else { return }
         loadPreview(for: result)
     }
 
     private func loadPreview(for result: SkillSearchResult) {
         let generation = searchPreviewGeneration
-        searchPreviewLoading = true
+        searchPreviewPhase = .loading
         let fetcher = SkillPreviewFetcher(transport: URLSessionMarketplaceTransport())
         Task.detached(priority: .utility) { [weak self] in
             let preview = await fetcher.skill(of: result)
@@ -159,8 +192,7 @@ extension AppState {
                 guard let self, self.searchPreviewGeneration == generation,
                     self.selectedSearchResult()?.id == result.id
                 else { return }
-                self.searchPreview = preview
-                self.searchPreviewLoading = false
+                self.searchPreviewPhase = preview.map(SearchPreviewPhase.loaded) ?? .unavailable
             }
         }
     }
@@ -255,7 +287,7 @@ extension AppState {
             let batch = try buildSelectedInstall()
             showingInstallSheet = false
             pendingBatch = batch
-            repairDraft = nil
+            repairInteraction = .none
             repairError = nil
             repairBlockNotice = nil
             lastExecutionRecord = nil

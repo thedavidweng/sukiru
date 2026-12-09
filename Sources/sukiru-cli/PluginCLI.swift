@@ -93,15 +93,16 @@ struct PluginOperationOptions {
         let request = PluginLifecycleRequest(
             host: host, action: action, target: target, scope: scope, scopeRoot: root,
             gitRef: gitRef, marketplace: marketplace, strict: strict)
-        try runPluginRequests([request], inputs: inputs, output: output, mutation: mutation)
+        try runPluginRequests(
+            [request], inputs: inputs, output: output, mutation: mutation,
+            environment: environment)
     }
 }
 
 func runPluginRequests(
     _ requests: [PluginLifecycleRequest], inputs: ScopeOptions,
-    output: OutputOptions, mutation: MutationOptions
+    output: OutputOptions, mutation: MutationOptions, environment: SukiruEnvironment
 ) throws {
-    let environment = try cliEnvironment(roots: inputs.roots)
     let report = try ScanEngine(environment: environment).scan(inputs.mutationRequest)
     let inventory = PluginInventoryReader(environment: environment).read(
         requests.contains { [.antigravity, .droid].contains($0.host) }
@@ -148,7 +149,7 @@ struct PluginPlan {
         mutation.dryRun = true
         try runPluginRequests(
             readJSON([PluginLifecycleRequest].self, from: requests), inputs: inputs, output: output,
-            mutation: mutation)
+            mutation: mutation, environment: try cliEnvironment(roots: inputs.roots))
     }
 }
 
@@ -160,53 +161,8 @@ struct PluginExecute {
     func run() throws {
         try runPluginRequests(
             readJSON([PluginLifecycleRequest].self, from: requests), inputs: inputs, output: output,
-            mutation: mutation)
+            mutation: mutation, environment: try cliEnvironment(roots: inputs.roots))
     }
-}
-
-struct PluginInstall {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "install") }
-}
-
-struct PluginUpdate {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "update") }
-}
-
-struct PluginEnable {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "enable") }
-}
-
-struct PluginDisable {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "disable") }
-}
-
-struct PluginDisableLocal {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "disable-local") }
-}
-
-struct PluginUninstall {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "remove") }
-}
-
-struct PluginMarketplaceAdd {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "marketplace-add") }
-}
-
-struct PluginMarketplaceRefresh {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "marketplace-refresh") }
-}
-
-struct PluginMarketplaceRemove {
-    var options: PluginOperationOptions
-    func run() throws { try options.run(action: "marketplace-remove") }
 }
 
 extension CLI {
@@ -297,8 +253,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginInstall(options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "install")
             },
             CLICommand(
                 path: "plugins update",
@@ -308,8 +263,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginUpdate(options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "update")
             },
             CLICommand(
                 path: "plugins enable",
@@ -319,8 +273,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginEnable(options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "enable")
             },
             CLICommand(
                 path: "plugins disable",
@@ -330,8 +283,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginDisable(options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "disable")
             },
             CLICommand(
                 path: "plugins disable-local",
@@ -342,8 +294,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginDisableLocal(options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "disable-local")
             },
             CLICommand(
                 path: "plugins uninstall",
@@ -353,8 +304,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginUninstall(options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "remove")
             },
             CLICommand(
                 path: "plugins marketplaces add",
@@ -364,8 +314,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginMarketplaceAdd(options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "marketplace-add")
             },
             CLICommand(
                 path: "plugins marketplaces refresh",
@@ -375,9 +324,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginMarketplaceRefresh(
-                    options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "marketplace-refresh")
             },
             CLICommand(
                 path: "plugins marketplaces remove",
@@ -387,9 +334,7 @@ extension CLI {
                     name: "target", required: true,
                     help: "Host-recognized plugin or marketplace identifier/source.")
             ) { arguments in
-                let command = PluginMarketplaceRemove(
-                    options: try PluginOperationOptions(arguments))
-                try command.run()
+                try PluginOperationOptions(arguments).run(action: "marketplace-remove")
             }
         ]
 }

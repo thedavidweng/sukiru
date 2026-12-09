@@ -168,6 +168,19 @@ public struct Finding: Codable, Equatable, Sendable {
     public let evidence: [Evidence]
 }
 
+extension Finding {
+    static func deterministicOrder(_ lhs: Finding, _ rhs: Finding) -> Bool {
+        let lhsKey = (lhs.ruleID, lhs.workspaceID, lhs.skillName ?? "")
+        let rhsKey = (rhs.ruleID, rhs.workspaceID, rhs.skillName ?? "")
+        if lhsKey != rhsKey {
+            return lhsKey < rhsKey
+        }
+        let lhsEvidence = lhs.evidence.map { $0.kind + "\u{1F}" + $0.detail }
+        let rhsEvidence = rhs.evidence.map { $0.kind + "\u{1F}" + $0.detail }
+        return lhsEvidence.lexicographicallyPrecedes(rhsEvidence)
+    }
+}
+
 /// A non-fatal problem surfaced during a scan (`{kind, path, message}`).
 ///
 /// `Error` conformance lets parsers hand issues back through `Result` without

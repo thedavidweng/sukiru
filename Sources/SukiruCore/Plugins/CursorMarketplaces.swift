@@ -120,8 +120,8 @@ public struct CursorMarketplaceLoader: Sendable {
     }
 
     private static func relativePath(_ path: String, under root: String) -> String? {
-        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-        let boundary = URL(fileURLWithPath: root).resolvingSymlinksInPath().standardizedFileURL.path
+        let resolved = PathContainment.resolved(path)
+        let boundary = PathContainment.resolved(root)
         guard resolved.hasPrefix(boundary + "/") else { return nil }
         return String(resolved.dropFirst(boundary.count + 1))
     }
@@ -168,7 +168,7 @@ public struct CursorMarketplaceLoader: Sendable {
             else { return nil }
             var listing = PluginCatalogEntry(name: name, source: source, version: nil)
             listing.summary = entry["description"] as? String
-            listing.author = (entry["author"] as? [String: Any])?["name"] as? String ?? owner
+            listing.author = CatalogFields.authorObject(entry) ?? owner
             listing.repository = officialRepositoryLink(source)
             if let logo = entry["logo"] as? String, logo.hasPrefix("https://") {
                 listing.logo = logo

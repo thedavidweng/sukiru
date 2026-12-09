@@ -51,23 +51,12 @@ extension AppState {
             let match = FindingID.assignments(for: report.findings)
                 .first(where: { $0.finding == finding })
         else { return }
-        repairDraft = RepairDraft(findingID: match.id, finding: finding)
+        repairInteraction = .deciding(RepairDraft(findingID: match.id, finding: finding))
         repairError = nil
         repairBlockNotice = nil
         lastExecutionRecord = nil
         lastExecutionFailure = nil
-        showingArbitrationSheet = false
-        showingAdoptSheet = false
-        adoptRepo = ""
-        adoptPath = ""
         surface = .pending
-    }
-
-    /// The skill the draft's finding implicates (nil when the finding names
-    /// no on-disk skill — e.g. a lock-without-files ghost).
-    func repairDraftSkill() -> Skill? {
-        guard let draft = repairDraft else { return nil }
-        return skill(matching: draft.finding)
     }
 
     // MARK: - decision set + capability gating
@@ -184,14 +173,11 @@ extension AppState {
         repairBlockNotice = nil
         switch action {
         case .leave:
-            repairDraft = nil
+            repairInteraction = .none
         case .arbitrate:
-            showingArbitrationSheet = true
+            repairInteraction = .arbitrating(draft)
         case .adopt:
-            // Both inputs are user-supplied; never prefilled.
-            adoptRepo = ""
-            adoptPath = ""
-            showingAdoptSheet = true
+            repairInteraction = .adopting(draft, repo: "", path: "")
         case .update, .cleanup, .relink:
             buildPendingBatch(action: action, choice: nil)
         }
@@ -199,17 +185,16 @@ extension AppState {
 
     /// Dismisses the decision panel without creating a batch.
     func cancelRepairDraft() {
-        repairDraft = nil
+        repairInteraction = .none
         repairError = nil
         repairBlockNotice = nil
-        showingArbitrationSheet = false
-        showingAdoptSheet = false
     }
 
     /// The arbitration sheet's explicit surviving-ledger choice. There
     /// is no default; dismissing the sheet creates no batch.
     func confirmArbitration(keepVercel: Bool) {
-        showingArbitrationSheet = false
+        guard case .arbitrating(let draft) = repairInteraction else { return }
+        repairInteraction = .deciding(draft)
         if !keepVercel, capabilities?.github.available == false {
             // keep-github re-anchors through gh; refuse up front when
             // gh is unavailable.
@@ -224,10 +209,13 @@ extension AppState {
     /// sheet's proceed control is disabled while either is empty, and this
     /// re-guards so a keyboard path cannot slip past.
     func confirmAdoption() {
-        let repo = adoptRepo.trimmingCharacters(in: .whitespacesAndNewlines)
-        let path = adoptPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard case .adopting(let draft, let rawRepo, let rawPath) = repairInteraction else {
+            return
+        }
+        let repo = rawRepo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let path = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !repo.isEmpty, !path.isEmpty else { return }
-        showingAdoptSheet = false
+        repairInteraction = .deciding(draft)
         buildPendingBatch(action: .adopt, choice: .adoptSource(repo: repo, path: path))
     }
 
@@ -242,7 +230,7 @@ extension AppState {
             if try CommandBatchBuilder().build(report: report, decisions: [entry]) != nil {
                 queue(action, choice: choice, for: draft.finding)
             }
-            repairDraft = nil
+            repairInteraction = .none
             repairError = nil
             repairBlockNotice = nil
         } catch {

@@ -80,3 +80,14 @@ public enum MarketplaceError: Error, Equatable, Sendable {
         }
     }
 }
+
+extension MarketplaceError {
+    static func malformedDecode(_ error: Error) -> MarketplaceError {
+        .malformed(String(describing: error))
+    }
+}
+
+func stripANSIEscapes(_ text: String) -> String {
+    text.replacingOccurrences(
+        of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
+}

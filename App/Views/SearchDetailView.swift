@@ -7,6 +7,16 @@ import SwiftUI
 struct SearchDetailView: View {
     @Environment(AppState.self) private var state
 
+    private var loadedPreview: SkillPreview? {
+        guard case .loaded(let preview) = state.searchPreviewPhase else { return nil }
+        return preview
+    }
+
+    private var previewIsLoading: Bool {
+        if case .loading = state.searchPreviewPhase { return true }
+        return false
+    }
+
     var body: some View {
         Group {
             if let result = state.selectedSearchResult() {
@@ -16,7 +26,7 @@ struct SearchDetailView: View {
                     } header: {
                         header(result)
                     }
-                    if let files = state.searchPreview?.files, !files.isEmpty {
+                    if let files = loadedPreview?.files, !files.isEmpty {
                         Section {
                             ForEach(files, id: \.self) { path in
                                 Text(verbatim: path)
@@ -74,7 +84,7 @@ struct SearchDetailView: View {
                 Text(result.name)
                     .font(.title.weight(.semibold))
             }
-            if let description = result.description ?? state.searchPreview?.description {
+            if let description = result.description ?? loadedPreview?.description {
                 Text(description)
                     .font(.body)
                     .foregroundStyle(.secondary)
@@ -134,10 +144,10 @@ struct SearchDetailView: View {
     /// installable.
     private var skillMDSection: some View {
         Section {
-            if state.searchPreviewLoading {
+            if previewIsLoading {
                 ProgressView("Loading SKILL.md…")
                     .controlSize(.small)
-            } else if let preview = state.searchPreview {
+            } else if let preview = loadedPreview {
                 Text(preview.skillMD)
                     .font(.callout.monospaced())
                     .textSelection(.enabled)

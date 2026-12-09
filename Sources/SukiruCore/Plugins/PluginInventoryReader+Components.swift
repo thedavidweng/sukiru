@@ -163,13 +163,7 @@ extension PluginInventoryReader {
         guard !relative.split(separator: "/").contains("..") else { return nil }
         let path = URL(fileURLWithPath: root).appendingPathComponent(relative).standardizedFileURL
             .path
-        let resolvedRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().standardizedFileURL
-            .path
-        let resolvedPath = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL
-            .path
-        guard resolvedPath == resolvedRoot || resolvedPath.hasPrefix(resolvedRoot + "/") else {
-            return nil
-        }
+        guard PathContainment.contains(path, in: root) else { return nil }
         return path
     }
 

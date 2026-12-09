@@ -20,8 +20,8 @@ struct HealthView: View {
 
     var body: some View {
         Group {
-            switch state.scanPhase {
-            case .loading:
+            switch state.scanStatus.outcome {
+            case .none:
                 loadingState
             case .homeMissing(let path):
                 homeMissingState(path)
@@ -37,15 +37,7 @@ struct HealthView: View {
     // MARK: - states
 
     private var loadingState: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.health.loading")
-                Text("Checking library health…")
-                    .foregroundStyle(.secondary)
-            }
-        }
+        SurfaceLoadingState(token: "sukiru.health.loading", title: "Checking library health…")
     }
 
     private func homeMissingState(_ path: String) -> some View {
@@ -66,21 +58,15 @@ struct HealthView: View {
                     .textSelection(.enabled)
                 HStack(spacing: 0) {
                     AXToken(token: "sukiru.health.summary")
-                    Text("0 findings")
+                    Text("0 problems")
                 }
             }
         }
     }
 
     private func failureState(_ message: String) -> some View {
-        ContentUnavailableView {
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.health.error")
-                Label("Health check failed", systemImage: "exclamationmark.triangle")
-            }
-        } description: {
-            Text(message)
-        }
+        SurfaceFailureState(
+            token: "sukiru.health.error", title: "Health check failed", message: message)
     }
 
     /// Like Library: the summary is the window subtitle and the actions are
@@ -186,7 +172,7 @@ struct HealthView: View {
         .contextMenu(forSelectionType: String.self) { ids in
             let targets = entries.filter { ids.contains($0.id) }
             let fixable = state.fixableEntries(targets)
-            Button("Toggle Selected Findings Evidence") {
+            Button("Toggle Selected Problem Evidence") {
                 state.toggleFindingEvidence(for: ids)
             }
             .disabled(targets.isEmpty)
@@ -228,13 +214,13 @@ struct HealthView: View {
     private var emptyState: some View {
         if state.healthFocus != nil {
             ContentUnavailableView {
-                Label("No findings implicate this skill", systemImage: "checkmark.seal")
+                Label("No problems implicate this skill", systemImage: "checkmark.seal")
             }
         } else if state.healthWorkspaceFilter != nil {
             ContentUnavailableView {
                 HStack(spacing: 0) {
                     AXToken(token: "sukiru.health.emptyFilter")
-                    Label("No findings in this workspace", systemImage: "checkmark.seal")
+                    Label("No problems in this workspace", systemImage: "checkmark.seal")
                 }
             }
         } else {
