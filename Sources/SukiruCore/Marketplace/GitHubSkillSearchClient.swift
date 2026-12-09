@@ -57,7 +57,7 @@ public struct GitHubSkillSearchClient: Sendable {
         do {
             decoded = try JSONDecoder().decode([SearchResult].self, from: Data(outcome.stdout.utf8))
         } catch {
-            throw MarketplaceError.malformed(String(describing: error))
+            throw MarketplaceError.malformedDecode(error)
         }
         var seen = Set<String>()
         return decoded.map { result in

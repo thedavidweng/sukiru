@@ -129,8 +129,8 @@ struct PnpmPermissionReader {
             return .unknown
         } else if metadata.decisions[name] == false || metadata.decisions[selector] == false {
             return .denied
-        } else if let allowed = metadata.decisions[selector] {
-            return allowed ? .approved : .denied
+        } else if metadata.decisions[selector] == true {
+            return .approved
         } else if metadata.pending.contains(selector) {
             // A recorded pending depPath is evidence of awaiting approval, not a skill.
             return .pending
@@ -153,8 +153,7 @@ struct PnpmPermissionReader {
             ? selector.index(after: selector.startIndex) : selector.startIndex
         let end = selector[start...].firstIndex(of: "@") ?? selector.endIndex
         let name = String(selector[..<end])
-        let parts = name.split(separator: "/", omittingEmptySubsequences: false)
-        guard !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
+        guard let parts = PnpmPackageNameComponents.parts(of: name),
             parts.count == (name.hasPrefix("@") ? 2 : 1),
             end == selector.endIndex || selector.index(after: end) < selector.endIndex
         else { return nil }

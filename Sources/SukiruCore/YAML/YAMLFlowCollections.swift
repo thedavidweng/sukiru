@@ -1,46 +1,6 @@
 import Foundation
 
 extension InlineScanner {
-    static func explicitTagStatic(from text: String) throws -> (YAMLTag, String) {
-        var name = ""
-        var cursor = text.index(text.startIndex, offsetBy: 2)
-        while cursor < text.endIndex {
-            let char = text[cursor]
-            let valid = char.isLetter || char.isNumber || char == "-" || char == "_"
-            guard valid else { break }
-            name.append(char)
-            cursor = text.index(after: cursor)
-        }
-        let rest = String(text[cursor...]).trimmingCharacters(in: .whitespaces)
-        switch name {
-        case "str": return (.str, rest)
-        case "bool": return (.bool, rest)
-        case "int": return (.int, rest)
-        case "float": return (.float, rest)
-        case "null": return (.null, rest)
-        case "seq": return (.seq, rest)
-        case "map": return (.map, rest)
-        default: throw YAMLError("unsupported tag !!\(name)")
-        }
-    }
-
-    static func applyTagStatic(tag: YAMLTag, to node: YAMLNode) throws -> YAMLNode {
-        switch node {
-        case .scalar(let scalar):
-            if tag == .bool {
-                let valid = YAMLTagResolution.boolNames.contains(scalar.string)
-                if !valid {
-                    throw YAMLError("invalid !!bool value: \(scalar.string)")
-                }
-            }
-            return .scalar(YAMLScalar(scalar.string, tag: tag))
-        case .mapping where tag == .map, .sequence where tag == .seq:
-            return node
-        default:
-            throw YAMLError("mismatched explicit tag \(tag.rawValue)")
-        }
-    }
-
     /// Parses a flow mapping/sequence at the cursor.
     mutating func parseFlow() throws -> YAMLNode {
         guard !atEnd else { throw YAMLError("expected a flow collection") }
@@ -164,19 +124,19 @@ extension InlineScanner {
         }
         // `!!tag` (or lone `!` = non-specific, resolve normally).
         if remainder.hasPrefix("!!") {
-            let (tag, rest) = try Self.explicitTagStatic(from: remainder)
+            let (tag, rest) = try YAMLExplicitTag.parse(from: remainder)
             advancePast(text: text, remainder: remainder, rest: rest)
             skipSpaces()
             if !atEnd, text[index] == "&" {
                 let name = try flowName()
                 skipSpaces()
                 let node = try parseFlowValue()
-                let tagged = try Self.applyTagStatic(tag: tag, to: node)
+                let tagged = try YAMLExplicitTag.apply(tag, to: node)
                 anchorValues[name] = tagged
                 return tagged
             }
             let node = try parseFlowValue()
-            return try Self.applyTagStatic(tag: tag, to: node)
+            return try YAMLExplicitTag.apply(tag, to: node)
         }
         index = text.index(after: index)
         return try parseFlowValue()
@@ -201,13 +161,6 @@ extension InlineScanner {
         return name
     }
 
-    /// The character after `cursor`, if any.
-    private func peekNext(after cursor: String.Index) -> Character? {
-        let next = text.index(after: cursor)
-        guard next < text.endIndex else { return nil }
-        return text[next]
-    }
-
     /// Repositions past a tag token given the pre/post remainders.
     private mutating func advancePast(text: String, remainder: String, rest: String) {
         let consumed = remainder.count - rest.count
@@ -218,26 +171,17 @@ extension InlineScanner {
     private mutating func parseFlowPlain() throws -> YAMLNode {
         var raw = ""
         var cursor = index
-        var quote = FlowQuoteState()
         while cursor < text.endIndex {
             let char = text[cursor]
-            let next = peekNext(after: cursor)
-            quote.consume(char, next: next)
-            if quote.quoted {
-                raw.append(char)
-                cursor = text.index(after: cursor)
-                continue
-            }
             if char == "," || char == "[" || char == "]" || char == "{" || char == "}" {
                 break
             }
             if char == ":" {
-                let next = text.index(after: cursor)
-                let isEnd = next == text.endIndex
-                let follows = !isEnd && (text[next] == " " || text[next] == "\t")
-                let closes = !isEnd && (text[next] == "\n" || text[next] == ",")
-                let shuts = !isEnd && (text[next] == "}" || text[next] == "]")
-                if isEnd || follows || closes || shuts {
+                let next = yamlCharacter(in: text, after: cursor)
+                let follows = next == " " || next == "\t"
+                let closes = next == "\n" || next == ","
+                let shuts = next == "}" || next == "]"
+                if next == nil || follows || closes || shuts {
                     break
                 }
                 raw.append(char)
@@ -258,41 +202,5 @@ extension InlineScanner {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         let tag = YAMLTagResolution.resolve(plain: trimmed)
         return .scalar(YAMLScalar(trimmed, tag: tag))
-    }
-
-    /// Quote tracking for flow plain scalars.
-    private struct FlowQuoteState {
-        var inSingle = false
-        var inDouble = false
-        var escaped = false
-        var quoted: Bool { inSingle || inDouble }
-
-        mutating func consume(_ char: Character, next: Character?) {
-            if escaped {
-                escaped = false
-                return
-            }
-            if inSingle {
-                if char == "'" && next != "'" {
-                    inSingle = false
-                }
-                return
-            }
-            if inDouble {
-                if char == "\\" {
-                    escaped = true
-                    return
-                }
-                if char == "\"" {
-                    inDouble = false
-                }
-                return
-            }
-            if char == "'" {
-                inSingle = true
-            } else if char == "\"" {
-                inDouble = true
-            }
-        }
     }
 }

@@ -90,24 +90,6 @@ public struct HostSpec: Equatable, Sendable, Codable {
         self.ghAgentId = ghAgentId
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case displayName
-        case projectSkillDir
-        case globalSkillDirRelative
-        case detectionMarker
-        case envHomeVar
-        case envFallbackDir
-        case extraMarkers
-        case globalBase
-        case globalSkillDirBase
-        case installSkillDirRelative
-        case detectInProject
-        case showInUniversalList
-        case legacyProjectSkillDirs
-        case legacyGlobalSkillDirs
-        case ghAgentId
-    }
 }
 
 /// Per-host installation state (a tri-state).
