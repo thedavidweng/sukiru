@@ -15,7 +15,6 @@ import SwiftUI
 /// offered only when gh ≥ 2.90.0 is live.
 struct SearchView: View {
     @Environment(AppState.self) private var state
-    @State private var pendingSearch: Task<Void, Never>?
 
     var body: some View {
         @Bindable var state = state
@@ -48,11 +47,11 @@ struct SearchView: View {
                         .searchCompletion(SearchOwnerToken(login: owner))
                 }
             }
-            .onSubmit(of: .search, searchNow)
-            .onChange(of: state.searchQuery) { scheduleSearch() }
-            .onChange(of: state.searchBackend) { scheduleSearch() }
+            .onSubmit(of: .search, state.submitSearch)
+            .onChange(of: state.searchQuery) { state.scheduleSearch() }
+            .onChange(of: state.searchBackend) { state.scheduleSearch() }
             .onChange(of: state.searchOwnerTokens) { old, new in
-                pickedOwner(added: new.count > old.count)
+                state.normalizeSearchOwnerTokens(added: new.count > old.count)
             }
             // Where to search sits under the toolbar, like Finder's search
             // scope bar, so the toolbar keeps room for the column's actions.
@@ -108,37 +107,6 @@ struct SearchView: View {
         .help(ghAvailable ? Text("Backend") : Text("gh unavailable"))
     }
 
-    /// Searches once typing pauses, waiting less as the query grows, as
-    /// `npx skills find` does, so each keystroke is not a network request
-    /// (or a `gh` subprocess).
-    private func scheduleSearch() {
-        pendingSearch?.cancel()
-        let delay = max(150, 350 - state.searchQuery.count * 50)
-        pendingSearch = Task {
-            try? await Task.sleep(for: .milliseconds(delay))
-            guard !Task.isCancelled else { return }
-            state.performSearch(skippingRepeat: true)
-        }
-    }
-
-    private func searchNow() {
-        pendingSearch?.cancel()
-        state.performSearch()
-    }
-
-    /// The typed text was the owner's name, so picking the owner consumes
-    /// it. Both backends filter by one owner, so a newly picked owner
-    /// replaces the previous one.
-    private func pickedOwner(added: Bool) {
-        if added {
-            state.searchQuery = ""
-        }
-        if state.searchOwnerTokens.count > 1 {
-            state.searchOwnerTokens = Array(state.searchOwnerTokens.suffix(1))
-        }
-        scheduleSearch()
-    }
-
     // MARK: - states
 
     @ViewBuilder
@@ -179,27 +147,12 @@ struct SearchView: View {
     }
 
     private var searchingState: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.search.searching")
-                Text("Searching…")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        SurfaceLoadingState(token: "sukiru.search.searching", title: "Searching…")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func failureState(_ message: String) -> some View {
-        ContentUnavailableView {
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.search.error")
-                Label("Search failed", systemImage: "exclamationmark.triangle")
-            }
-        } description: {
-            Text(message)
-        }
+        SurfaceFailureState(token: "sukiru.search.error", title: "Search failed", message: message)
     }
 
     private var resultsList: some View {

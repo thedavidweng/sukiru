@@ -1210,7 +1210,7 @@
         }
       }
     },
-    "%lld findings selected" : {
+    "%lld problems selected" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1371,13 +1371,13 @@
         }
       }
     },
-    "0 findings" : {
+    "0 problems" : {
       "comment" : "Health summary line when the environment is broken (zero findings, explicitly zero).",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "0 项发现"
+            "value" : "0 个问题"
           }
         }
       }
@@ -2575,7 +2575,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "发现"
+            "value" : "问题"
           }
         }
       }
@@ -2985,29 +2985,29 @@
         }
       }
     },
-    "Findings" : {
+    "Problems" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "发现"
+            "value" : "问题"
           }
         }
       }
     },
-    "Findings for %@" : {
+    "Problems for %@" : {
       "comment" : "Health focus banner: findings filtered to one skill (D16 deep-link target).",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Findings for %@"
+            "value" : "Problems for %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 的发现"
+            "value" : "%@ 的问题"
           }
         }
       }
@@ -4385,24 +4385,24 @@
         }
       }
     },
-    "No findings implicate this skill" : {
+    "No problems implicate this skill" : {
       "comment" : "Health surface: empty state while focused on one skill via the D16 deep-link.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有涉及此技能的发现"
+            "value" : "没有涉及此技能的问题"
           }
         }
       }
     },
-    "No findings in this workspace" : {
+    "No problems in this workspace" : {
       "comment" : "Health empty state when the workspace filter selects a zero-finding workspace.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此工作区中没有发现"
+            "value" : "此工作区中没有问题"
           }
         }
       }
@@ -5638,7 +5638,7 @@
         }
       }
     },
-    "Reveal Selected Findings in Library" : {
+    "Reveal Selected Problems in Library" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -6190,13 +6190,13 @@
         }
       }
     },
-    "Show All Findings" : {
+    "Show All Problems" : {
       "comment" : "View menu: clears the Health skill focus (deep-link).",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示全部发现"
+            "value" : "显示全部问题"
           }
         }
       }
@@ -6211,13 +6211,13 @@
         }
       }
     },
-    "Show Findings for Selected Skill" : {
+    "Show Problems for Selected Skill" : {
       "comment" : "View menu: D16 deep-link to the selected skill's findings in Health.",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看所选技能的发现"
+            "value" : "查看所选技能的问题"
           }
         }
       }
@@ -6830,7 +6830,7 @@
         }
       }
     },
-    "Toggle Selected Findings Evidence" : {
+    "Toggle Selected Problem Evidence" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {

@@ -100,3 +100,15 @@ extension DiffEntry.Kind {
         }
     }
 }
+extension Ownership {
+    var title: LocalizedStringResource {
+        switch self {
+        case .vercel: "Vercel"
+        case .github: "GitHub"
+        case .pnpm: "Managed by pnpm"
+        case .doubleBooked: "Double-booked"
+        case .ownerless: "Ownerless"
+        case .agent: "Agent-managed"
+        }
+    }
+}

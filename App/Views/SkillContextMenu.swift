@@ -83,7 +83,7 @@ struct SkillContextMenu: View {
                 }
             } else {
                 Button("Pin…") {
-                    state.pinSheetSkill = skill
+                    state.librarySheet = .pin(skill)
                 }
             }
         }
@@ -124,34 +124,26 @@ struct SkillsSelectionActions: View {
 
     var body: some View {
         Section {
-            Button("Update") { queue(.update) }
-                .disabled(!canQueue(.update))
+            Button("Update") { state.queueLifecycle(.update, for: skills) }
+                .disabled(!state.canQueueLifecycle(.update, for: skills))
                 .accessibilityIdentifier("sukiru.library.selection.update")
                 .help("Update")
             migrationItem
             if skills.allSatisfy({ state.offersRestore(for: $0) }) {
-                Button("Restore Files") { queue(.restore) }
-                    .disabled(!canQueue(.restore))
+                Button("Restore Files") { state.queueLifecycle(.restore, for: skills) }
+                    .disabled(!state.canQueueLifecycle(.restore, for: skills))
                     .accessibilityIdentifier("sukiru.library.selection.restore")
                     .help("Restore Files")
             }
             if skills.allSatisfy({ $0.provenance.github?.pinned == true }) {
-                Button("Unpin") { queue(.unpin) }
-                    .disabled(!canQueue(.unpin))
+                Button("Unpin") { state.queueLifecycle(.unpin, for: skills) }
+                    .disabled(!state.canQueueLifecycle(.unpin, for: skills))
                     .accessibilityIdentifier("sukiru.library.selection.unpin")
                     .help("Unpin")
             }
-            if skills.allSatisfy(hasQueuedChange) {
+            if skills.allSatisfy({ state.hasQueuedLibraryChange(for: $0) }) {
                 Button("Remove from Pending Changes") {
-                    for skill in skills {
-                        if let request = state.queuedLifecycle(for: skill) {
-                            state.removeFromCart(request)
-                        }
-                        let orphan = state.orphanFinding(for: skill)
-                        if let item = orphan.flatMap(state.cartItem(for:)) {
-                            state.removeFromCart(item)
-                        }
-                    }
+                    state.removeQueuedLibraryChanges(for: skills)
                 }
                 .accessibilityIdentifier("sukiru.library.selection.unqueue")
                 .help("Remove from Pending Changes")
@@ -174,21 +166,9 @@ struct SkillsSelectionActions: View {
         }
         Section {
             Button("Uninstall", role: .destructive) {
-                for skill in skills {
-                    if state.orphanFinding(for: skill) != nil {
-                        state.deleteOrphan(skill)
-                    } else {
-                        state.queueLifecycle(.uninstall, for: skill)
-                    }
-                }
+                state.queueUninstall(for: skills)
             }
-            .disabled(
-                !skills.allSatisfy {
-                    !hasQueuedChange($0)
-                        && (state.orphanFinding(for: $0) != nil
-                            || state.lifecycleBlocker(.uninstall, for: $0) == nil)
-                }
-            )
+            .disabled(!state.canUninstall(skills))
             .accessibilityIdentifier("sukiru.library.selection.uninstall")
             .help("Uninstall")
         }
@@ -199,32 +179,12 @@ struct SkillsSelectionActions: View {
     /// belong to the same one; a mixed selection offers nothing.
     @ViewBuilder
     private var migrationItem: some View {
-        if let first = skills.first, Self.oneLedger(skills, first.ownership) {
-            Button(first.migrationTitle) { queue(.migrate) }
-                .disabled(!canQueue(.migrate))
+        if let first = skills.first, state.sharedLedgerOwnership(of: skills) != nil {
+            Button(first.migrationTitle) { state.queueLifecycle(.migrate, for: skills) }
+                .disabled(!state.canQueueLifecycle(.migrate, for: skills))
                 .accessibilityIdentifier("sukiru.library.selection.migrate")
                 .help(first.migrationHelp)
         }
     }
 
-    private static func oneLedger(_ skills: [Skill], _ ownership: Ownership) -> Bool {
-        (ownership == .vercel || ownership == .github)
-            && skills.allSatisfy { $0.ownership == ownership }
-    }
-
-    private func hasQueuedChange(_ skill: Skill) -> Bool {
-        state.queuedLifecycle(for: skill) != nil
-            || state.orphanFinding(for: skill).flatMap(state.cartItem(for:)) != nil
-    }
-
-    private func canQueue(_ action: LifecycleAction) -> Bool {
-        !skills.isEmpty
-            && skills.allSatisfy {
-                !hasQueuedChange($0) && state.lifecycleBlocker(action, for: $0) == nil
-            }
-    }
-
-    private func queue(_ action: LifecycleAction) {
-        for skill in skills { state.queueLifecycle(action, for: skill) }
-    }
 }

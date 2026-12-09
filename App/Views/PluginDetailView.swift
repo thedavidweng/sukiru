@@ -180,9 +180,7 @@ struct PluginDetailView: View {
             Button {
                 if let single { state.managePlugin(single, action: "update") }
             } label: {
-                Label(
-                    PluginActionTitle.title("update"),
-                    systemImage: PluginActionTitle.symbol("update"))
+                Label(PluginActionTitle.title("update"), systemImage: "arrow.down.circle")
             }
             .disabled(
                 state.pluginActionsBusy || single?.actions.contains("update") != true
@@ -196,9 +194,7 @@ struct PluginDetailView: View {
             Button(role: .destructive) {
                 state.removePlugins(removable)
             } label: {
-                Label(
-                    PluginActionTitle.title("remove"),
-                    systemImage: PluginActionTitle.symbol("remove"))
+                Label(PluginActionTitle.title("remove"), systemImage: "trash")
             }
             .disabled(state.pluginActionsBusy || removable.isEmpty)
             .accessibilityIdentifier("sukiru.plugins.action.remove")

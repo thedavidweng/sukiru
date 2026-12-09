@@ -29,7 +29,7 @@ struct OrphanSourceSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") {
-                    state.sourceSheetSkill = nil
+                    state.librarySheet = nil
                 }
                 .keyboardShortcut(.cancelAction)
                 Button("Queue Adoption", action: adoptTyped)

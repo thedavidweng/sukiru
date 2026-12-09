@@ -14,16 +14,6 @@ import SukiruCore
 @MainActor
 @Observable
 final class AppState {
-    /// Scan lifecycle. `homeMissing` is the fatal condition (`SUKIRU_HOME`
-    /// set but nonexistent): an explicit error state instead of a misleading
-    /// empty library.
-    enum ScanPhase: Equatable {
-        case loading
-        case loaded
-        case homeMissing(String)
-        case failed(String)
-    }
-
     /// A Health-surface focus set by the Library deep-link: show only
     /// the findings that implicate this skill in this scope.
     struct HealthFocus: Equatable {
@@ -44,9 +34,12 @@ final class AppState {
     var cursorCatalog = CursorCatalogState()
     var pluginManagement = PluginManagementState()
     var hookState = HookNavigationState()
-    private(set) var scanPhase: ScanPhase = .loading
+    private(set) var scanStatus: ScanStatus = .loading(lastOutcome: nil)
     private(set) var report: ScanReport? {
-        didSet { reportRevision &+= 1 }
+        didSet {
+            reportRevision &+= 1
+            derived.resetForReportChange()
+        }
     }
     /// Host table ids of the agents installed on this Mac, as of the last scan.
     var detectedAgentIDs: Set<String> = []
@@ -91,16 +84,12 @@ final class AppState {
     /// Selected finding row in Health (stable id via `Self.findingID`); the
     /// keyboard reveal/evidence menus act on it.
     var selectedFindingIDs: Set<String> = []
-    /// True while a Health "check now" run is in flight (non-reentrant).
-    /// Held for a minimum duration so the running state is
-    /// observable on sub-100ms fixture scans.
-    private(set) var healthCheckRunning = false
+    var scanIsRunning: Bool { scanStatus.isRunning }
 
     // MARK: - Repair / Command Batch state
 
-    /// The finding a repair is being chosen for (Health "Fix…" deep-link);
-    /// non-nil while the decision panel is up.
-    var repairDraft: RepairDraft?
+    /// The repair interaction in progress (decision, arbitration, adoption).
+    var repairInteraction: RepairInteraction = .none
     /// The proposed batch awaiting confirmation; nil when none is on the table.
     var pendingBatch: CommandBatch?
     var effectsApprovedBatchID: String?
@@ -114,10 +103,9 @@ final class AppState {
     var lifecycleQueue: [LifecycleRequest] = []
     var hostRemovalQueue: [HostRemovalRequest] = []
     var updateCheck = UpdateCheckState()
-    /// The skill whose pin ref, or orphan whose source, is being chosen, and
-    /// each orphan's source lookup (by `skillID`) for its row and sheet.
-    var pinSheetSkill: Skill?
-    var sourceSheetSkill: Skill?
+    /// The Library sheet currently collecting input.
+    var librarySheet: LibrarySheet?
+    /// Each orphan's source lookup (by `skillID`) for its row and sheet.
     var sourceLookups: [String: SourceLookup] = [:]
     /// Batch-construction refusal text (stale finding, ownership rule), shown
     /// inline. Core diagnostic text, English by design, like CLI stderr.
@@ -147,13 +135,6 @@ final class AppState {
     /// Rollback refusal/error text, surfaced on the Snapshots surface.
     var rollbackReview: RollbackPreview?
     var rollbackError: String?
-    /// Whether the double-booked arbitration sheet is presented.
-    var showingArbitrationSheet = false
-    /// Whether the ownerless adopt sheet is presented.
-    var showingAdoptSheet = false
-    /// Adopt-sheet inputs: both user-supplied, never prefilled.
-    var adoptRepo = ""
-    var adoptPath = ""
 
     // MARK: - Search / Install state
 
@@ -166,8 +147,7 @@ final class AppState {
     /// Search lifecycle, selected row, and its fetched skill preview.
     var searchPhase: SearchPhase = .idle
     var selectedSearchResultIDs: Set<String> = []
-    var searchPreview: SkillPreview?
-    var searchPreviewLoading = false
+    var searchPreviewPhase: SearchPreviewPhase = .idle
     /// Install sheet presentation, installer choice (Vercel
     /// default — broader coverage) and target scope.
     var showingInstallSheet = false
@@ -239,7 +219,7 @@ final class AppState {
         let generation = scanGeneration
         let detection = startAgentDetection()
         let startedAt = ContinuousClock.now
-        healthCheckRunning = true
+        scanStatus = .loading(lastOutcome: scanStatus.outcome)
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let report = try engine.scan(request)
@@ -258,6 +238,7 @@ final class AppState {
     @ObservationIgnored var scanGeneration = 0
     @ObservationIgnored var searchGeneration = 0
     @ObservationIgnored var searchPreviewGeneration = 0
+    @ObservationIgnored var searchDebounceTask: Task<Void, Never>?
     @ObservationIgnored var agentDetectionGeneration = 0
     /// Minimum time the running state stays visible once a scan starts.
     private static let minimumRunVisibility: Duration = .milliseconds(600)
@@ -270,10 +251,11 @@ final class AppState {
         startedAt: ContinuousClock.Instant
     ) async {
         guard generation == scanGeneration else { return }
+        let outcome: ScanOutcome
         switch result {
         case .success(let report):
             self.report = report
-            self.scanPhase = .loaded
+            outcome = .loaded
             self.pruneSelection(using: report)
             loadSkillDescriptions(for: report, generation: generation)
         case .failure(let error):
@@ -282,18 +264,19 @@ final class AppState {
                 case .sukiruHomeMissing(let path):
                     self.report = nil
                     self.detectedAgentIDs = []
-                    self.scanPhase = .homeMissing(path)
+                    outcome = .homeMissing(path)
                 }
             } else {
-                self.scanPhase = .failed(UserFacingError.message(for: error))
+                outcome = .failed(UserFacingError.message(for: error))
             }
         }
+        scanStatus = .loading(lastOutcome: outcome)
         let elapsed = startedAt.duration(to: .now)
         if elapsed < Self.minimumRunVisibility {
             try? await Task.sleep(for: Self.minimumRunVisibility - elapsed)
         }
         guard generation == scanGeneration else { return }
-        healthCheckRunning = false
+        scanStatus = .settled(outcome)
     }
 
     /// Runs the capability probes off the main actor via the shared cache
@@ -388,9 +371,7 @@ final class AppState {
             !FindingID.assignments(for: report.findings).contains { $0.id == draft.findingID }
         }
         if draftIsStale == true {
-            repairDraft = nil
-            showingArbitrationSheet = false
-            showingAdoptSheet = false
+            repairInteraction = .none
         }
         pruneCart(using: report)
     }

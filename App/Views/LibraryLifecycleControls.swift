@@ -1,48 +1,6 @@
 import SukiruCore
 import SwiftUI
 
-extension LifecycleAction {
-    var title: LocalizedStringResource {
-        switch self {
-        case .update: "Update"
-        case .uninstall: "Uninstall"
-        case .pin: "Pin"
-        case .unpin: "Unpin"
-        case .restore: "Restore Files"
-        case .migrate: "Move to the Other Installer"
-        }
-    }
-}
-
-extension LifecycleRequest {
-    /// The queued-change label in Pending Changes; a pin names its ref and a
-    /// migration names the ledger it moves to.
-    var queueTitle: String {
-        if action == .pin, let pinRef {
-            return String(localized: "Pin to \(pinRef)")
-        }
-        if action == .migrate {
-            return skill.ownership == .vercel
-                ? String(localized: "Move to gh skill") : String(localized: "Move to npx skills")
-        }
-        return String(localized: action.title)
-    }
-}
-
-extension Skill {
-    /// The Library's move action, named for the ledger it moves to.
-    var migrationTitle: LocalizedStringKey {
-        ownership == .vercel ? "Move to gh skill" : "Move to npx skills"
-    }
-
-    /// What the move does, as the button's help.
-    var migrationHelp: LocalizedStringKey {
-        ownership == .vercel
-            ? "Reinstall this skill under gh skill (adds to Pending Changes)"
-            : "Reinstall this skill under npx skills (adds to Pending Changes)"
-    }
-}
-
 /// Update and Uninstall for a skill one ledger owns, queued in Pending
 /// Changes. Agent-managed and ownerless skills (ambiguous ones included) get
 /// nothing here: their own notices and sections say what applies to them.
@@ -59,12 +17,9 @@ struct LibraryLifecycleControls: View {
         if let request = state.queuedLifecycle(for: skill) {
             HStack {
                 Spacer()
-                Button {
+                QueuedChangeButton(title: request.queueTitle) {
                     state.removeFromCart(request)
-                } label: {
-                    Label(request.queueTitle, systemImage: "checkmark.circle.fill")
                 }
-                .help("Queued in Pending Changes. Click to remove it.")
             }
             .disabled(state.batchMutationInFlight)
         } else if skill.ownership == .doubleBooked {

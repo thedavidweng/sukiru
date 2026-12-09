@@ -27,15 +27,21 @@ struct PluginCatalogList: View {
                 }
                 .accessibilityIdentifier("sukiru.plugins.marketplace.readState")
             }
-            ForEach(marketplaces.filter { filter.isEmpty || !entries($0).isEmpty }) { marketplace in
+            ForEach(
+                marketplaces.filter {
+                    filter.isEmpty || !state.catalogEntries(in: $0, filter: filter).isEmpty
+                }
+            ) { marketplace in
                 let cachedClaude =
                     marketplace.host == .claude && marketplace.evidence == "cached-catalog"
                 let showsEmpty =
                     filter.isEmpty || [.cursor, .antigravity].contains(marketplace.host)
                 Section {
-                    ForEach(entries(marketplace), id: \.name) { entry in
+                    let visibleEntries = state.catalogEntries(in: marketplace, filter: filter)
+                    ForEach(visibleEntries, id: \.name) { entry in
                         PluginCatalogRow(
-                            entry: entry, installation: installation(entry, in: marketplace)
+                            entry: entry,
+                            installation: state.catalogInstallation(for: entry, in: marketplace)
                         )
                         .tag(marketplace.catalogID(entry))
                     }
@@ -174,145 +180,44 @@ struct PluginCatalogList: View {
         }
     }
 
-    /// Droid identifies an installation by plugin and marketplace, so its match is exact;
-    /// elsewhere only the name can match.
-    private func installation(
-        _ entry: PluginCatalogEntry, in marketplace: PluginMarketplace
-    ) -> PluginCatalogRow.Installation? {
-        let plugins = state.pluginInstallations(for: marketplace.host)
-        if marketplace.host == .cursor {
-            let installed =
-                state.report?.pluginInventory?.cursorHasInstalled(entry, in: marketplace)
-            return installed == true ? .installed(help: nil) : nil
-        }
-        if marketplace.host == .claude {
-            let recorded =
-                state.report?.pluginInventory?.recordedClaudeInstallations(
-                    entry, marketplace: marketplace) ?? []
-            return recorded.isEmpty ? nil : .installed(help: recordedScopes(recorded))
-        }
-        if marketplace.host == .codex {
-            guard
-                let plugin = plugins.first(where: {
-                    $0.identifier == "\(entry.name)@\(marketplace.name)"
-                        && $0.scope == marketplace.scope && $0.scopeRoot == marketplace.scopeRoot
-                })
-            else { return nil }
-            return plugin.installationStatus == "installed"
-                ? .installed(help: nil) : .configured
-        }
-        if marketplace.host == .droid {
-            return plugins.contains { $0.identifier == "\(entry.name)@\(marketplace.name)" }
-                ? .installed(help: nil) : nil
-        }
-        return plugins.contains { $0.identifier == entry.name }
-            ? .installed(
-                help:
-                    "An installed plugin has this directory name; that does not prove it came from this listing"
-            ) : nil
-    }
-
-    /// Claude Code records the scopes it installed a plugin in; a listing's name alone does not.
-    private func recordedScopes(_ records: [PluginInstallation]) -> String {
-        let scopes = records.map { record in
-            switch record.scope {
-            case "user": String(localized: "User scope")
-            case "project", "local": URL(fileURLWithPath: record.scopeRoot).lastPathComponent
-            default: record.scope
-            }
-        }
-        return String(
-            localized:
-                "Claude Code records this plugin as installed in \(scopes.formatted(.list(type: .and)))"
-        )
-    }
-
-    /// Category first, then name, so related listings sit together.
-    private func entries(_ marketplace: PluginMarketplace) -> [PluginCatalogEntry] {
-        marketplace.plugins.filter { $0.matches(filter) }.sorted {
-            ($0.categories?.first ?? "~", $0.title.lowercased())
-                < ($1.categories?.first ?? "~", $1.title.lowercased())
-        }
-    }
 }
 
 extension PluginCatalogList {
     fileprivate var showsFilteredEmpty: Bool {
-        !filter.isEmpty && marketplaces.allSatisfy { entries($0).isEmpty }
+        !filter.isEmpty
+            && marketplaces.allSatisfy { state.catalogEntries(in: $0, filter: filter).isEmpty }
     }
 
     fileprivate var inspectionIssues: [PluginInventoryIssue] {
-        (state.report?.pluginInventory?.issues ?? []).filter {
-            $0.host == state.pluginHost
-                && (state.pluginHost != .cursor
-                    || $0.path.contains("/.cursor/plugins/marketplaces/"))
-        }
+        state.pluginMarketplaceIssues(for: state.pluginHost)
     }
 
     /// The page states what an explicit Refresh could not read rather than showing the
     /// part that answered as if it were the whole list.
     fileprivate var readProblems: [String] {
-        guard state.pluginHost == .cursor else { return [] }
-        var problems: [String] = []
-        if state.cursorCatalog.registrationsUnavailable {
-            problems.append(
-                String(localized: "Cursor's registered marketplaces could not be read."))
-        }
-        if state.cursorCatalog.officialUnavailable {
-            problems.append(String(localized: "The official Cursor catalog could not be loaded."))
-        }
-        return problems
+        state.pluginHost == .cursor ? state.cursorCatalogReadProblems() : []
     }
 
     fileprivate var isReadingCursor: Bool {
-        state.pluginHost == .cursor && state.cursorCatalog.loading
+        {
+            if case .loading = state.cursorCatalog.phase { return state.pluginHost == .cursor }
+            return false
+        }()
     }
 }
 
 private struct PluginCatalogRow: View {
-    enum Installation {
-        /// `help` carries the nuance of a name-only or host-recorded match.
-        case installed(help: String?)
-        case configured
-    }
-
     let entry: PluginCatalogEntry
-    let installation: Installation?
+    let installation: PluginCatalogInstallation?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            PluginLogo(address: entry.logo, size: 28)
-            details
+        PluginRowChrome(
+            logoAddress: entry.logo, title: entry.title, summary: entry.summary,
+            details: [entry.categories?.joined(separator: ", "), entry.version].compactMap { $0 }
+        ) {
+            status
         }
         .accessibilityIdentifier("sukiru.plugins.marketplace.row.\(entry.name)")
-    }
-
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(verbatim: entry.title)
-                    .font(.body.weight(.semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                status
-            }
-            if let summary = entry.summary {
-                Text(verbatim: summary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .help(summary)
-            }
-            let details = [entry.categories?.joined(separator: ", "), entry.version].compactMap {
-                $0
-            }
-            if !details.isEmpty {
-                Text(verbatim: details.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
     }
 
     @ViewBuilder

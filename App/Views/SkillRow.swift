@@ -14,7 +14,7 @@ struct SkillRow: View, Equatable {
         let token: String
         let packageName: String?
         let packageHelp: String?
-        let hosts: [LibraryHostsSection.HostEntry]
+        let hosts: [SkillHostEntry]
         let needsAttention: Bool
         let summary: String
         let updateAvailable: Bool
@@ -83,37 +83,6 @@ struct SkillRow: View, Equatable {
                 AXToken(token: "sukiru.library.badge.ownership.\(AXTokens.skill(model.name))")
                 Text(model.ownership.title)
             }
-        }
-    }
-}
-
-extension AppState {
-    func rowModel(for skill: Skill) -> SkillRow.Model {
-        let package = skill.provenance.pnpm?.first
-        return SkillRow.Model(
-            name: skill.name,
-            token: AXTokens.skill(skill.packageQualifiedName ?? skill.name),
-            packageName: package?.packageName,
-            packageHelp: skill.packageQualifiedName,
-            hosts: hostEntries(for: skill).filter(\.installed),
-            needsAttention: needsAttention(skill),
-            summary: skillDescriptions[skill.selfID] ?? "",
-            updateAvailable: githubUpdate(for: skill) != nil,
-            ambiguous: skill.ambiguous,
-            isInternal: skill.placements.contains(where: \.internal),
-            ownership: skill.ownership)
-    }
-}
-
-extension Ownership {
-    var title: LocalizedStringResource {
-        switch self {
-        case .vercel: "Vercel"
-        case .github: "GitHub"
-        case .pnpm: "Managed by pnpm"
-        case .doubleBooked: "Double-booked"
-        case .ownerless: "Ownerless"
-        case .agent: "Agent-managed"
         }
     }
 }

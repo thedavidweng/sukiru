@@ -6,32 +6,19 @@ struct HookLibraryView: View {
     @State private var search = ""
 
     private var hooks: [AgentHook] {
-        state.hooks(for: state.hookState.host).filter {
-            search.isEmpty
-                || [
-                    $0.event, $0.source.path, state.hookProducerTitle($0),
-                    $0.details["command"]?.stringValue ?? ""
-                ].contains {
-                    $0.localizedCaseInsensitiveContains(search)
-                }
-        }
+        state.filteredHooks(for: state.hookState.host, search: search)
     }
 
     var body: some View {
         @Bindable var state = state
         List(selection: $state.hookState.selectedID) {
-            hookSection("Needs Attention", entries: hooks.filter { $0.health.isProblem })
+            hookSection("Needs Attention", entries: state.attentionHooks(in: hooks))
             hookSection(
                 "Managed Hooks",
-                entries: hooks.filter {
-                    !$0.health.isProblem && [.externallyManaged, .sourceManaged].contains($0.health)
-                })
+                entries: state.managedHooks(in: hooks))
             hookSection(
                 "Other Hooks",
-                entries: hooks.filter {
-                    !$0.health.isProblem
-                        && ![.externallyManaged, .sourceManaged].contains($0.health)
-                })
+                entries: state.otherHooks(in: hooks))
             if !issues.isEmpty {
                 Section("Inspection Issues") {
                     ForEach(issues) { issue in
@@ -81,7 +68,7 @@ struct HookLibraryView: View {
     }
 
     private var issues: [HookInventoryIssue] {
-        state.report?.hookInventory?.issues.filter { $0.host == state.hookState.host } ?? []
+        state.hookInventoryIssues(for: state.hookState.host)
     }
 
     private var canAddHooks: Bool {
@@ -92,10 +79,9 @@ struct HookLibraryView: View {
     private func hookSection(_ title: LocalizedStringKey, entries: [AgentHook]) -> some View {
         if !entries.isEmpty {
             Section {
-                let byScope = Dictionary(grouping: entries, by: \.source.scopeRoot)
-                ForEach(byScope.keys.sorted(), id: \.self) { root in
+                ForEach(state.hookScopeGroups(entries), id: \.root) { group in
                     Section {
-                        ForEach(byScope[root] ?? []) { hook in
+                        ForEach(group.hooks) { hook in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(verbatim: hook.event).fontWeight(.semibold)
@@ -117,31 +103,17 @@ struct HookLibraryView: View {
                     } header: {
                         ListSectionHeader(
                             title: Text(
-                                root == state.environment.home
+                                group.root == state.environment.home
                                     ? String(localized: "User scope")
-                                    : URL(fileURLWithPath: root).lastPathComponent
+                                    : URL(fileURLWithPath: group.root).lastPathComponent
                             )
-                            .help(root),
-                            count: byScope[root]?.count ?? 0)
+                            .help(group.root),
+                            count: group.hooks.count)
                     }
                 }
             } header: {
                 ListSectionHeader(title: Text(title), count: entries.count)
             }
-        }
-    }
-}
-
-extension HookHealth {
-    var title: LocalizedStringKey {
-        switch self {
-        case .observed: "Configured"
-        case .brokenTarget: "Broken Target"
-        case .leftover: "Leftover"
-        case .externallyManaged: "Externally Managed"
-        case .sourceManaged: "Source Managed"
-        case .invalid: "Invalid Hook"
-        case .unknown: "Unknown"
         }
     }
 }

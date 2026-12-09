@@ -1,11 +1,111 @@
 import Foundation
 import SukiruCore
+import SwiftUI
+
+extension LifecycleAction {
+    var title: LocalizedStringResource {
+        switch self {
+        case .update: "Update"
+        case .uninstall: "Uninstall"
+        case .pin: "Pin"
+        case .unpin: "Unpin"
+        case .restore: "Restore Files"
+        case .migrate: "Move to the Other Installer"
+        }
+    }
+}
+
+extension LifecycleRequest {
+    /// The queued-change label in Pending Changes; a pin names its ref and a
+    /// migration names the ledger it moves to.
+    var queueTitle: String {
+        if action == .pin, let pinRef {
+            return String(localized: "Pin to \(pinRef)")
+        }
+        if action == .migrate {
+            return skill.ownership == .vercel
+                ? String(localized: "Move to gh skill") : String(localized: "Move to npx skills")
+        }
+        return String(localized: action.title)
+    }
+}
+
+extension Skill {
+    /// The Library's move action, named for the ledger it moves to.
+    var migrationTitle: LocalizedStringKey {
+        ownership == .vercel ? "Move to gh skill" : "Move to npx skills"
+    }
+
+    /// What the move does, as the button's help.
+    var migrationHelp: LocalizedStringKey {
+        ownership == .vercel
+            ? "Reinstall this skill under gh skill (adds to Pending Changes)"
+            : "Reinstall this skill under npx skills (adds to Pending Changes)"
+    }
+}
 
 /// Library updates and uninstalls of ledger-owned skills. They queue beside
 /// Health repairs and check out in the same batch, so the same single
 /// confirmation, snapshot, and rollback cover them.
 @MainActor
 extension AppState {
+
+    func hasQueuedLibraryChange(for skill: Skill) -> Bool {
+        queuedLifecycle(for: skill) != nil
+            || orphanFinding(for: skill).flatMap(cartItem(for:)) != nil
+    }
+
+    /// Group actions are available only when every selected skill supports them.
+    func canQueueLifecycle(_ action: LifecycleAction, for skills: [Skill]) -> Bool {
+        !skills.isEmpty
+            && skills.allSatisfy {
+                !hasQueuedLibraryChange(for: $0) && lifecycleBlocker(action, for: $0) == nil
+            }
+    }
+
+    func queueLifecycle(_ action: LifecycleAction, for skills: [Skill]) {
+        for skill in skills { queueLifecycle(action, for: skill) }
+    }
+
+    /// Group migration leaves one ledger, so every selected skill must share it.
+    func sharedLedgerOwnership(of skills: [Skill]) -> Ownership? {
+        guard let ownership = skills.first?.ownership,
+            ownership == .vercel || ownership == .github,
+            skills.allSatisfy({ $0.ownership == ownership })
+        else { return nil }
+        return ownership
+    }
+
+    func removeQueuedLibraryChanges(for skills: [Skill]) {
+        for skill in skills {
+            if let request = queuedLifecycle(for: skill) {
+                removeFromCart(request)
+            }
+            if let item = orphanFinding(for: skill).flatMap(cartItem(for:)) {
+                removeFromCart(item)
+            }
+        }
+    }
+
+    func canUninstall(_ skills: [Skill]) -> Bool {
+        !skills.isEmpty
+            && skills.allSatisfy {
+                !hasQueuedLibraryChange(for: $0)
+                    && (orphanFinding(for: $0) != nil
+                        || lifecycleBlocker(.uninstall, for: $0) == nil)
+            }
+    }
+
+    func queueUninstall(for skills: [Skill]) {
+        for skill in skills {
+            if orphanFinding(for: skill) != nil {
+                deleteOrphan(skill)
+            } else {
+                queueLifecycle(.uninstall, for: skill)
+            }
+        }
+    }
+
     func lifecycleBlocker(_ action: LifecycleAction, for skill: Skill) -> LifecycleBlocker? {
         CommandBatchBuilder.lifecycleBlocker(
             skill: skill, action: action, capabilities: capabilities, report: report)

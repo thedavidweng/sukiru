@@ -185,3 +185,124 @@ extension CommandConsequence {
         paths.map { ($0 as NSString).abbreviatingWithTildeInPath }.formatted(.list(type: .and))
     }
 }
+
+/// Plain-language lines describing what a batch changes, counted by kind.
+struct BatchSummary {
+    private enum Kind: CaseIterable {
+        case deleteLink, relink, relinkDiverged, link, materialize, deleteDirectory
+        case removeLeftover, disablePlugin, hostPlugin, remove, install, reinstall, pin, unpin,
+            update, hookCleanup, hookChange, addOnChange
+
+        init(_ command: BatchCommand) {
+            if HookCleanupPlanner.changesDefinitions(displayString: command.displayString) {
+                self = .hookChange
+            } else if let operation = command.fileOperation {
+                self = Self.fileOperation(
+                    operation,
+                    discardsLocalChanges: command.dangerFlags.contains(
+                        .discardsLocalChanges))
+            } else {
+                self = Self.cliCommand(command)
+            }
+        }
+
+        private static func fileOperation(
+            _ operation: FileOperation, discardsLocalChanges: Bool
+        ) -> Kind {
+            switch operation {
+            case .deleteLink: .deleteLink
+            case .relink: discardsLocalChanges ? .relinkDiverged : .relink
+            case .link: .link
+            case .materialize: .materialize
+            case .deleteDirectory: .deleteDirectory
+            case .removeLeftoverSkillsDir: .removeLeftover
+            case .movePlugin: .disablePlugin
+            case .replaceConfigSource: .hostPlugin
+            case .replaceHookSource, .deleteHookHelper: .hookCleanup
+            case .deleteAgentExtension, .removeHermesPlugin, .editAgentConfig, .moveAgentExtension:
+                .addOnChange
+            }
+        }
+
+        private static func cliCommand(_ command: BatchCommand) -> Kind {
+            if command.owningCLI == .orca { return .hookCleanup }
+            if [
+                .claude, .codex, .opencode, .cursor, .antigravity, .pi, .hermes, .dsh, .droid,
+                .openclaude, .devin, .grok, .gemini
+            ].contains(command.owningCLI) {
+                return .hostPlugin
+            }
+            switch command.consequenceKind {
+            case .pinsGitHubSkill: return .pin
+            case .unpinsAndUpdates: return .unpin
+            default: break
+            }
+            switch (command.argv.first, command.argv.dropFirst(2).first) {
+            case ("npx", "remove"): return .remove
+            // A forced gh install re-anchors a skill already on disk
+            // (Restore Files, adoption, keep-GitHub arbitration).
+            case ("gh", "install") where command.argv.contains("--force"): return .reinstall
+            case ("npx", "add"), ("gh", "install"): return .install
+            default: return .update
+            }
+        }
+
+        /// One update or unpin command can name several skills.
+        var countsNames: Bool { self == .update || self == .unpin }
+
+        func line(_ count: Int) -> String {
+            hookLine(count) ?? fileOperationLine(count) ?? cliCommandLine(count)
+        }
+
+        private func hookLine(_ count: Int) -> String? {
+            switch self {
+            case .hookCleanup: String(localized: "Clean up \(count) hook sources or helpers")
+            case .hookChange: String(localized: "summary.hookChange \(count)")
+            case .addOnChange: String(localized: "summary.addOnChange \(count)")
+            default: nil
+            }
+        }
+
+        private func fileOperationLine(_ count: Int) -> String? {
+            switch self {
+            case .deleteLink: String(localized: "summary.deleteLink \(count)")
+            case .relink: String(localized: "summary.relink \(count)")
+            case .relinkDiverged: String(localized: "summary.relinkDiverged \(count)")
+            case .link: String(localized: "summary.link \(count)")
+            case .materialize: String(localized: "summary.materialize \(count)")
+            case .deleteDirectory: String(localized: "summary.deleteDirectory \(count)")
+            case .removeLeftover: String(localized: "summary.removeLeftover \(count)")
+            case .disablePlugin: String(localized: "summary.disablePlugin \(count)")
+            case .hostPlugin: String(localized: "summary.hostPlugin \(count)")
+            default: nil
+            }
+        }
+
+        private func cliCommandLine(_ count: Int) -> String {
+            switch self {
+            case .remove: String(localized: "summary.remove \(count)")
+            case .install: String(localized: "summary.install \(count)")
+            case .reinstall: String(localized: "summary.reinstall \(count)")
+            case .pin: String(localized: "summary.pin \(count)")
+            case .unpin: String(localized: "summary.unpin \(count)")
+            default: String(localized: "summary.update \(count)")
+            }
+        }
+    }
+
+    let lines: [String]
+
+    init(_ batch: CommandBatch) {
+        var counts: [Kind: Int] = [:]
+        var order: [Kind] = []
+        for command in batch.commands {
+            let kind = Kind(command)
+            if counts[kind] == nil {
+                order.append(kind)
+            }
+            let names = command.argv.dropFirst(3).prefix { !$0.hasPrefix("-") }.count
+            counts[kind, default: 0] += kind.countsNames ? max(names, 1) : 1
+        }
+        lines = order.map { $0.line(counts[$0] ?? 0) }
+    }
+}

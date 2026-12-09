@@ -108,7 +108,7 @@ extension AppState {
         lifecycleQueue = lifecycleQueue.compactMap { request in
             let id = Self.skillID(request.skill)
             return report.skills.first { Self.skillID($0) == id }
-                .map { LifecycleRequest(skill: $0, action: request.action) }
+                .map { LifecycleRequest(skill: $0, action: request.action, pinRef: request.pinRef) }
         }
         pruneHostRemovals()
     }
