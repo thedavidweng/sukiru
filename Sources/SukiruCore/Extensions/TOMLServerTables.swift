@@ -118,23 +118,10 @@ enum TOMLServerTables {
     }
 
     private static func headerKeys(_ line: String) throws -> [String] {
-        guard !line.hasPrefix("[[") else { return [] }
-        var rest = line.dropFirst().trimmingCharacters(in: .whitespaces)
-        var keys: [String] = []
-        while true {
-            guard let (key, remainder) = PluginTOMLReader.leadingKey(rest) else {
-                throw HookError("Unreadable TOML table header: " + line)
-            }
-            keys.append(key)
-            if remainder.hasPrefix(".") {
-                rest = remainder.dropFirst().trimmingCharacters(in: .whitespaces)
-                continue
-            }
-            let trailer = remainder.dropFirst().trimmingCharacters(in: .whitespaces)
-            guard remainder.hasPrefix("]"), trailer.isEmpty || trailer.hasPrefix("#") else {
-                throw HookError("Unreadable TOML table header: " + line)
-            }
-            return keys
+        do {
+            return try PluginTOMLReader.tableKeys(line) ?? []
+        } catch {
+            throw HookError("Unreadable TOML table header: " + line)
         }
     }
 

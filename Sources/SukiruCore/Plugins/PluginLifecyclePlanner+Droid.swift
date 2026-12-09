@@ -19,26 +19,14 @@ extension PluginLifecyclePlanner {
     func droidCapabilities(
         probe: PluginLifecycleProbe, version: String
     ) throws -> PluginLifecycleCapabilities {
-        var native: [String] = []
-        var limits: [String: String] = [:]
         let empty = PluginInventory(installations: [], marketplaces: [], issues: [])
-        for action in PluginLifecycleRequest.actions where action != "disable-local" {
-            let request = PluginLifecycleRequest(
-                host: .droid, action: action, target: "plugin@marketplace", scope: "user",
-                scopeRoot: environment.home)
-            if let limit = droidLimitation(request, version: version, inventory: empty) {
-                limits[action] = limit
-            } else if Self.isDroidSettingsEdit(request) {
-                native.append(action)
-            } else {
-                do {
-                    try droidHelp(action, probe: probe)
-                    native.append(action)
-                } catch { limits[action] = error.localizedDescription }
-            }
-        }
-        return PluginLifecycleCapabilities(
-            host: .droid, version: version, nativeCandidates: native, limits: limits)
+        return probedCapabilities(
+            host: .droid, version: version,
+            plan: LifecycleProbePlan(
+                actions: PluginLifecycleRequest.actions, target: { _ in "plugin@marketplace" },
+                probe: { try droidHelp($0, probe: probe) },
+                skipsProbe: Self.isDroidSettingsEdit),
+            limitation: { droidLimitation($0, version: version, inventory: empty) })
     }
 
     private static func droidVerb(_ action: String) -> [String] {

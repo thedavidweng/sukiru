@@ -24,7 +24,7 @@ extension PluginInventoryReader {
         }
         for (file, kind) in [("mcp_config.json", "mcpServers"), ("hooks.json", "hooks")] {
             let path = HostPathResolver.join(root, file)
-            guard antigravityContained(path, root: root, issues: &issues),
+            guard requirePluginContainment(path, root: root, issues: &issues),
                 let config = json(path, issues: &issues, jsonc: true)
             else { continue }
             let entries = kind == "hooks" ? config : config["mcpServers"] as? [String: Any] ?? [:]
@@ -33,10 +33,10 @@ extension PluginInventoryReader {
             }
         }
         let sidecars = HostPathResolver.join(root, "sidecars")
-        if antigravityContained(sidecars, root: root, issues: &issues) {
-            for path in antigravityDirectories(sidecars, issues: &issues) {
+        if requirePluginContainment(sidecars, root: root, issues: &issues) {
+            for path in pluginDirectories(sidecars, issues: &issues) {
                 let file = HostPathResolver.join(path, "sidecar.json")
-                guard antigravityContained(file, root: root, issues: &issues),
+                guard requirePluginContainment(file, root: root, issues: &issues),
                     json(file, issues: &issues, jsonc: true) != nil
                 else { continue }
                 result.append(
@@ -57,11 +57,11 @@ extension PluginInventoryReader {
         issues: inout [Issue]
     ) {
         guard FileManager.default.fileExists(atPath: path),
-            antigravityContained(path, root: root, issues: &issues)
+            requirePluginContainment(path, root: root, issues: &issues)
         else { return }
         let marker = HostPathResolver.join(path, "SKILL.md")
         if kind == "skills", FileManager.default.fileExists(atPath: marker) {
-            if antigravityContained(marker, root: root, issues: &issues) {
+            if requirePluginContainment(marker, root: root, issues: &issues) {
                 result.append(
                     PluginComponent(
                         kind: kind,
@@ -74,7 +74,7 @@ extension PluginInventoryReader {
             where !name.hasPrefix(".") {
                 let file = HostPathResolver.join(path, name)
                 let required = kind == "skills" ? HostPathResolver.join(file, "SKILL.md") : file
-                guard antigravityContained(required, root: root, issues: &issues),
+                guard requirePluginContainment(required, root: root, issues: &issues),
                     FileManager.default.fileExists(atPath: required),
                     kind == "skills" || name.hasSuffix(".md")
                 else { continue }
@@ -94,7 +94,7 @@ extension PluginInventoryReader {
         for kind in ["skills", "rules", "agents", "sidecars"] {
             let file = kind + ".json"
             let path = HostPathResolver.join(root, file)
-            guard antigravityContained(path, root: root, issues: &issues),
+            guard requirePluginContainment(path, root: root, issues: &issues),
                 json(path, issues: &issues, jsonc: true) != nil
             else { continue }
             result.append(PluginComponent(kind: kind, name: file, path: path))

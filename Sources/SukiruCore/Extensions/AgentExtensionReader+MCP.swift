@@ -19,7 +19,7 @@ extension AgentExtensionReader {
     struct MCPSource {
         let host: ExtensionHost
         let path: String
-        let keys: [String]
+        let key: String
         let format: MCPFormat
         let toggle: MCPSwitch
 
@@ -29,7 +29,7 @@ extension AgentExtensionReader {
         ) {
             self.host = host
             self.path = path
-            keys = [key]
+            self.key = key
             self.format = format
             self.toggle = toggle
         }
@@ -67,7 +67,7 @@ extension AgentExtensionReader {
             guard let file = Self.read(source) else { return [] }
             let excluded = Set(file.strings(at: ["mcp", "excluded"]))
             let persisted = source.toggle == .excludedList ? geminiEnablement() : [:]
-            return (file.value(at: source.keys)?.objectValue ?? [:]).sorted { $0.key < $1.key }
+            return (file.value(at: [source.key])?.objectValue ?? [:]).sorted { $0.key < $1.key }
                 .map { name, server in
                     let enabled: Bool? =
                         switch source.toggle {
@@ -80,7 +80,7 @@ extension AgentExtensionReader {
                         }
                     return configEntry(
                         source.host, .mcpServer, name: name, file: file, enabled: enabled,
-                        detail: Self.endpoint(server), scopeName: source.keys.joined(separator: ".")
+                        detail: Self.endpoint(server), scopeName: source.key
                     )
                 }
         }

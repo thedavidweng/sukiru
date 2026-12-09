@@ -108,7 +108,8 @@ public struct HookCleanupPlanner: Sendable {
         requests: [HookCleanupRequest], inventory: HookInventory,
         extensions: ExtensionInventory = ExtensionInventory(extensions: [])
     ) throws -> HookCleanupPlan {
-        let selection = try select(requests, inventory: inventory, extensions: extensions)
+        let typedRequests = requests.map(HookRequest.init)
+        let selection = try select(typedRequests, inventory: inventory, extensions: extensions)
         var selected = selection.hooks
         let disableOrca = selection.disableOrca
         let unique = Dictionary(grouping: selected, by: \.id).values.compactMap(\.first)
@@ -185,53 +186,6 @@ public struct HookCleanupPlanner: Sendable {
 
     private func userReferences(_ ids: [String], rule: String) -> [FindingRef] {
         ids.map { FindingRef(findingID: $0, ruleID: rule, skillName: nil, workspaceID: "user") }
-    }
-
-    private struct ExtensionChange {
-        let item: AgentExtension
-        let action: ExtensionAction
-        var key: String { item.id + "#" + action.rawValue }
-    }
-
-    private struct Selection {
-        var hooks: [AgentHook] = []
-        var instructions: [String] = []
-        var disableOrca = false
-        var edits: [HookCleanupRequest] = []
-        var extensions: [ExtensionChange] = []
-        /// Absent producers whose whole helper boundary is swept of unreferenced files.
-        var sweptProducers: Set<String> = []
-    }
-
-    private func select(
-        _ requests: [HookCleanupRequest], inventory: HookInventory,
-        extensions: ExtensionInventory
-    ) throws -> Selection {
-        var selection = Selection()
-        for request in requests {
-            switch request.action {
-            case "remove":
-                try selectRemoval(request, inventory: inventory, into: &selection)
-            case "remove-leftovers", "remove-extension", "disable-extension", "enable-extension",
-                Self.sweepAction:
-                try selectProducerCleanup(
-                    request, inventory: inventory, extensions: extensions, into: &selection)
-            case "disable-producer":
-                guard request.producer == "Orca",
-                    inventory.hooks.contains(where: {
-                        $0.attribution.producer == "Orca" && $0.attribution.producerPresent == true
-                            && $0.source.writable
-                    }), orcaDisableAvailable
-                else {
-                    throw HookError("Orca's supported disable command is not available")
-                }
-                selection.disableOrca = true
-            case let action where Self.editActions.contains(action):
-                selection.edits.append(request)
-            default: throw HookError("Unsupported hook cleanup action")
-            }
-        }
-        return selection
     }
 
     func removalCommand(path: String, hooks: [AgentHook]) throws -> BatchCommand {
@@ -334,67 +288,5 @@ public struct HookCleanupPlanner: Sendable {
             warning: warning,
             captureRoots: preconditions.map(\.path) + [environment.home + "/.orca/agent-hooks"],
             hookPreconditions: preconditions)
-    }
-}
-
-extension HookCleanupPlanner {
-    /// Leftovers of an absent producer, one scanned extension, or a helper-boundary sweep.
-    private func selectProducerCleanup(
-        _ request: HookCleanupRequest, inventory: HookInventory, extensions: ExtensionInventory,
-        into selection: inout Selection
-    ) throws {
-        let verb =
-            request.action.hasSuffix("-extension")
-            ? String(request.action.dropLast("-extension".count)) : nil
-        if let action = verb.flatMap(ExtensionAction.init(rawValue:)) {
-            guard let item = extensions.extensions.first(where: { $0.id == request.extensionID })
-            else { throw HookError("Extension no longer exists; rescan and replan") }
-            selection.extensions.append(ExtensionChange(item: item, action: action))
-            return
-        }
-        guard let producer = request.producer, ["Muxy", "Orca"].contains(producer) else {
-            throw HookError("Choose an evidenced producer")
-        }
-        let absent = !producerInstalled(producer)
-        if request.action == Self.sweepAction {
-            guard absent else { throw HookError("Helper sweeps apply to absent producers only") }
-            selection.sweptProducers.insert(producer)
-            return
-        }
-        selection.hooks += inventory.hooks.filter {
-            $0.attribution.producer == producer && $0.health == .leftover && $0.canRemove
-                && $0.attribution.producerPresent == false
-        }
-        if absent {
-            selection.extensions += extensions.extensions.filter { $0.producer == producer }
-                .map { ExtensionChange(item: $0, action: .remove) }
-            selection.sweptProducers.insert(producer)
-        }
-    }
-
-    private func selectRemoval(
-        _ request: HookCleanupRequest, inventory: HookInventory, into selection: inout Selection
-    ) throws {
-        guard let hook = inventory.hooks.first(where: { $0.id == request.hookID }) else {
-            throw HookError("Hook no longer exists; rescan and replan")
-        }
-        guard hook.canRemove else {
-            selection.instructions.append(
-                "\(hook.event): inspect the managing source \(hook.source.managingSource ?? hook.source.path). "
-                    + "Independent removal is unavailable."
-            )
-            return
-        }
-        let installedOrca =
-            hook.attribution.producer == "Orca"
-            && hook.attribution.producerPresent == true
-        if installedOrca && orcaDisableAvailable {
-            selection.instructions.append(
-                "Orca manages this hook. Review disable-producer for Orca; "
-                    + "it disables agent hooks across hosts."
-            )
-        } else {
-            selection.hooks.append(hook)
-        }
     }
 }

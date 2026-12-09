@@ -34,14 +34,13 @@ extension PluginInventoryReader {
                 listing.summary = listing.summary ?? details.summary
                 listing.logo = listing.logo ?? details.logo
                 listing.author =
-                    listing.author ?? (manifest["author"] as? [String: Any])?["name"] as? String
-                    ?? manifest["author"] as? String ?? interface?["developerName"] as? String
+                    listing.author
+                    ?? CatalogFields.authorObjectOrString(manifest, interface: interface)
                 listing.homepage =
-                    listing.homepage ?? manifest["homepage"] as? String
-                    ?? interface?["websiteURL"] as? String
+                    listing.homepage ?? CatalogFields.homepage(manifest, interface: interface)
                 listing.repository = listing.repository ?? manifest["repository"] as? String
-                listing.license = listing.license ?? manifest["license"] as? String
-                listing.keywords = listing.keywords ?? manifest["keywords"] as? [String]
+                listing.license = listing.license ?? CatalogFields.license(manifest)
+                listing.keywords = listing.keywords ?? CatalogFields.keywords(in: manifest)
             }
             if listing.repository == nil, let repository {
                 let path = relative.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)
@@ -67,11 +66,10 @@ extension PluginInventoryReader {
         _ source: String, in root: String
     ) -> (path: String, relative: String)? {
         guard !source.contains(":"), !source.hasPrefix("/"), source != "inline" else { return nil }
-        let boundary = URL(fileURLWithPath: root).resolvingSymlinksInPath().standardizedFileURL
-            .path
-        let path = URL(fileURLWithPath: boundary).appendingPathComponent(source)
-            .resolvingSymlinksInPath().standardizedFileURL.path
-        guard path == boundary || path.hasPrefix(boundary + "/"),
+        let boundary = PathContainment.resolved(root)
+        let path = PathContainment.resolved(
+            URL(fileURLWithPath: boundary).appendingPathComponent(source).path)
+        guard PathContainment.contains(path, in: boundary),
             DefaultFileSystemProbe().isDirectory(atPath: path)
         else { return nil }
         return (path, String(path.dropFirst(boundary.count)).trimmingCharacters(in: ["/"]))

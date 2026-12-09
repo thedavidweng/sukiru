@@ -4,26 +4,14 @@ extension PluginLifecyclePlanner {
     func antigravityCapabilities(
         probe: PluginLifecycleProbe, version: String
     ) throws -> PluginLifecycleCapabilities {
-        var native: [String] = []
-        var limits: [String: String] = [:]
         let empty = PluginInventory(installations: [], marketplaces: [], issues: [])
-        for action in PluginLifecycleRequest.actions where action != "disable-local" {
-            let request = PluginLifecycleRequest(
-                host: .antigravity, action: action,
-                target: action == "list" ? "*" : "plugin", scope: "user",
-                scopeRoot: environment.home)
-            if let limit = antigravityLimitation(request, version: version, inventory: empty) {
-                limits[action] = limit
-            } else {
-                do {
-                    try antigravityHelp(action, probe: probe)
-                    native.append(action)
-                } catch { limits[action] = error.localizedDescription }
-            }
-        }
-        return PluginLifecycleCapabilities(
+        return probedCapabilities(
             host: .antigravity, version: version,
-            nativeCandidates: native, limits: limits)
+            plan: LifecycleProbePlan(
+                actions: PluginLifecycleRequest.actions,
+                target: { $0 == "list" ? "*" : "plugin" },
+                probe: { try antigravityHelp($0, probe: probe) }),
+            limitation: { antigravityLimitation($0, version: version, inventory: empty) })
     }
 
     /// Most subcommands treat --help as a target. Verify only the documented parent help.
