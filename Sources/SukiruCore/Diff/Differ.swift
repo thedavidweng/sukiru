@@ -84,11 +84,6 @@ public struct Differ: Sendable {
         return byPath
     }
 
-    /// The paths variant, for rollback's batch-added computation.
-    static func placementPaths(in report: ScanReport, touched: Set<String>) -> Set<String> {
-        Set(placements(in: report, touched: touched).keys)
-    }
-
     private func placementEntries(
         touched: Set<String>, pre: ScanReport, post: ScanReport
     ) -> [DiffEntry] {

@@ -8,13 +8,7 @@ extension CommandBatchBuilder {
     /// belongs to: host workspaces (`host:<id>`, `project:<root>#<host>`)
     /// fold into their scope's bucket.
     static func bucket(of workspaceID: String) -> String {
-        if workspaceID.hasPrefix("host:") {
-            return "user"
-        }
-        if workspaceID.hasPrefix("project:"), let hash = workspaceID.firstIndex(of: "#") {
-            return String(workspaceID[..<hash])
-        }
-        return workspaceID
+        ScopeBucket.id(forWorkspaceID: workspaceID)
     }
 
     /// The bucket a skill lives in, or nil when no project workspace holds

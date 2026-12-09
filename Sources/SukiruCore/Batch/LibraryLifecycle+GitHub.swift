@@ -3,6 +3,12 @@ import Foundation
 /// Planning of Library requests into batch commands, and the gh re-install
 /// shapes behind pin, unpin, and restore (probe-verified against gh
 /// 2.102.0; docs/collision-matrix.md, 2026-10-02 pin/unpin run).
+private struct LifecycleProblem {
+    let order: Int
+    let id: String
+    let message: String
+}
+
 extension CommandBatchBuilder {
     /// Plans every Library request into `planned`. Updates and unpins are
     /// grouped, since both CLIs accept several names in one run: one
@@ -13,6 +19,7 @@ extension CommandBatchBuilder {
         _ requests: [LifecycleRequest], report: ScanReport, into planned: inout PlannedDecisions
     ) {
         var groups = LifecycleGroups()
+        var problems: [LifecycleProblem] = []
         for request in requests.sorted(by: { $0.id < $1.id }) {
             do {
                 let bucket = try self.bucket(of: request, report: report)
@@ -23,8 +30,17 @@ extension CommandBatchBuilder {
                         findingID: request.id, ruleID: request.action.ruleID,
                         skillName: request.skill.name, workspaceID: bucket))
             } catch {
-                planned.problems.append((error as? DecisionProblem)?.message ?? "\(error)")
+                problems.append(
+                    LifecycleProblem(
+                        order: report.skills.firstIndex(of: request.skill) ?? Int.max,
+                        id: request.id,
+                        message: (error as? DecisionProblem)?.message ?? "\(error)"))
             }
+        }
+        for problem in problems.sorted(by: {
+            $0.order == $1.order ? $0.id < $1.id : $0.order < $1.order
+        }) {
+            planned.problems.append(problem.message)
         }
         for command in groups.commands
         where !planned.commands.contains(where: { $0.argv == command.argv }) {
@@ -64,7 +80,7 @@ extension CommandBatchBuilder {
         // Probe-verified: the recorded `github-path` is the skill's
         // repo-relative DIRECTORY, but `gh skill install` requires the exact
         // SKILL.md path — a bare directory fails with "no skills found".
-        let installPath = path.hasSuffix(".md") ? path : path + "/SKILL.md"
+        let installPath = BatchCommandFactory.githubInstallPath(path)
         return (BatchCommandFactory.ownerRepo(from: provenance.repo), installPath)
     }
 
@@ -164,7 +180,7 @@ extension CommandBatchBuilder {
         }
         // gh requires the exact SKILL.md path (a bare directory fails with
         // "no skills found"), as with pin and restore.
-        let path = skillPath.hasSuffix(".md") ? skillPath : skillPath + "/SKILL.md"
+        let path = BatchCommandFactory.githubInstallPath(skillPath)
         let repo = BatchCommandFactory.ownerRepo(from: source)
         return dirs.map { dir in
             BatchCommandFactory.githubInstall(

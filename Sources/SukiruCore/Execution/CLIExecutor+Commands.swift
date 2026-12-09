@@ -43,8 +43,9 @@ extension CLIExecutor {
             stderrPath: files.stderr)
         do {
             let outcome = try Subprocess.run(invocation, timeout: commandTimeout)
-            return mapOutcome(
-                outcome, command: command, index: index, files: files, started: started)
+            return finished(
+                command, index: index, files: files, started: started,
+                verdict: verdict(of: outcome, stderrFile: files.stderr))
         } catch {
             let spawn = CommandVerdict(
                 status: .failed, exitCode: nil, failureKind: .spawnFailed,
@@ -78,16 +79,6 @@ extension CLIExecutor {
             status: .succeeded, exitCode: 0, failureKind: nil, diagnostics: nil)
         return finished(
             command, index: index, files: files, started: started, verdict: success)
-    }
-
-    /// Maps a reaped subprocess outcome onto the terminal-state vocabulary.
-    private func mapOutcome(
-        _ outcome: SubprocessOutcome, command: BatchCommand, index: Int,
-        files: OutputFiles, started: Date
-    ) -> CommandExecution {
-        let outcomeVerdict = verdict(of: outcome, stderrFile: files.stderr)
-        return finished(
-            command, index: index, files: files, started: started, verdict: outcomeVerdict)
     }
 
     /// The verdict for one subprocess outcome (timeout wins over the raw
@@ -246,24 +237,13 @@ extension CLIExecutor {
         let buckets = Set(batch.findingRefs.map(\.workspaceID))
         let probe = DefaultFileSystemProbe()
         var roots = Set<String>()
-        for workspace in report.workspaces where buckets.contains(bucket(of: workspace)) {
+        for workspace in report.workspaces where buckets.contains(ScopeBucket.id(for: workspace)) {
             roots.insert(workspace.root)
             if let resolved = probe.resolvedPath(atPath: workspace.root) {
                 roots.insert(resolved)
             }
         }
         return roots.sorted()
-    }
-
-    /// The ownership bucket a workspace belongs to: `user` for user scope,
-    /// `project:<root>` for project workspaces (host variants carry `#host`).
-    private func bucket(of workspace: Workspace) -> String {
-        guard workspace.kind == .project else {
-            return "user"
-        }
-        let rest = workspace.id.dropFirst("project:".count)
-        let root = rest.split(separator: "#").first.map(String.init) ?? ""
-        return "project:" + root
     }
 
     private func isInBounds(_ path: String, bounds: [String]) -> Bool {
