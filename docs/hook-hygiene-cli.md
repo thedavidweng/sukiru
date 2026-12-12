@@ -118,3 +118,32 @@ one reviewed batch and one snapshot.
 CLI. `SUKIRU_SYSTEM_ROOT` points to a mounted system tree for managed-policy
 inspection; an overridden home otherwise excludes the machine's system policy.
 Managed files are always read-only, even when writable by the current user.
+
+## Check user hooks and MCP servers
+
+`sukiru doctor` lists static findings with their source file and entry. Use
+`--hooks` or `--mcp` to narrow the check. Plain inspection never starts a hook
+or MCP server. It cannot verify credentials, remote endpoints, package
+availability or the environment a host will use.
+
+```sh
+sukiru doctor --json
+sukiru doctor --fix --dry-run
+sukiru doctor --fix --confirm-dangerous
+sukiru rollback --batch <batchID> --dry-run
+```
+
+Review the batch before confirming. Each run scans again. Only entries marked
+`[remove]` enter the batch, and only for missing literal absolute executables
+or script paths. Check that external volumes are mounted first. The existing
+cleanup planner selects the host command or configuration edit and reports
+rollback limits. To restore captured files, repeat the rollback without
+`--dry-run`. To select individual entries, pass just their `repair` objects
+as a JSON array to `hooks plan --requests`.
+
+`[review]` includes permission problems, PATH misses, shell wrappers and Codex
+trust indices with no matching handler in the readable user hooks file.
+Indices alone cannot establish which command was trusted. Doctor leaves
+trust records untouched. Inspection JSON contains findings, while a nonempty
+repair returns the batch for a dry run or the execution record after applying.
+Treat batch previews as private because they can contain command arguments.
