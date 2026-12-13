@@ -278,6 +278,7 @@ sukiru plugins install NAME@MARKET --host claude-code --scope user --dry-run
 sukiru plugins marketplaces list
 sukiru plugins disable-local ~/.config/opencode/plugins/old.ts --host opencode --scope user --dry-run
 sukiru plugins disable NAME@MARKET --host claude-code --scope project --root /absolute/project --settings-scope local --dry-run
+sukiru storage --json
 sukiru snapshots --json
 sukiru history prune --json         # apply the retention limits from settings.json
 sukiru history clear --yes          # remove all snapshots and records
@@ -285,6 +286,20 @@ sukiru rollback --batch ID --dry-run
 sukiru rollback --batch ID --yes --preserve /absolute/conflict/path
 sukiru capabilities --json          # explicit manager probes
 ```
+
+Run `sukiru storage` to see how much disk space older agent files occupy.
+It checks local JSONL sessions for Claude Code, Droid, Grok and OMP, rotated
+Droid logs, Codex app logs and Devin summaries in their default locations.
+Codex manages its own thread compression. Databases and project files stay out of scope.
+
+Close the agent before compressing its history. For example, run
+`sukiru storage --host droid --compress --confirm-dangerous` and review the
+prompt. Only regular files on APFS of at least 64 KiB, unchanged for seven
+days, qualify. Sukiru skips open files, links and files with unsupported metadata.
+It replaces each file only after checking that the copy is smaller and byte-for-byte
+identical. macOS reads it transparently. This is a one-time operation with no
+rollback snapshot. Reported savings use allocated blocks, so free space can differ
+when APFS snapshots or clones share data.
 
 Antigravity plugin support covers shared App/CLI plugins, built-ins, project discovery,
 components, configured enablement, and cached catalogs. Native operations use `agy`

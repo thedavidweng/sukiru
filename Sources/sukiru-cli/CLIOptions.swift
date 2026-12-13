@@ -154,7 +154,7 @@ struct MutationOptions {
         }
     }
 
-    func confirm(dangerous: Bool) throws {
+    func confirm(dangerous: Bool, prompt: String = "Execute this Command Batch? [y/N]") throws {
         if dangerous && !confirmDangerous {
             throw CLIError(
                 "Please review the consequences and supply --confirm-dangerous; --yes does not acknowledge danger"
@@ -164,7 +164,7 @@ struct MutationOptions {
         guard isatty(STDIN_FILENO) != 0 else {
             throw CLIError("Review --dry-run, then supply --yes for non-interactive execution")
         }
-        emitError("Execute this Command Batch? [y/N]")
+        emitError(prompt)
         guard readLine()?.lowercased() == "y" else { throw CLIError("Execution cancelled") }
     }
 
