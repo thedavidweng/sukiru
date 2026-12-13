@@ -167,9 +167,9 @@ public struct HookCleanupPlanner: Sendable {
     /// Gemini keeps hooks and MCP servers in one settings.json. A hook removal rewrites the
     /// file while an MCP removal edits it, and both check the scanned hash, so fold the MCP
     /// edits into the hook replacement and write the file once.
-    private static func combineSharedFileEdits(_ commands: [BatchCommand]) throws
-        -> [BatchCommand]
-    {
+    private static func combineSharedFileEdits(
+        _ commands: [BatchCommand]
+    ) throws -> [BatchCommand] {
         var folded: [Int: BatchCommand] = [:]
         var dropped: Set<Int> = []
         for (index, command) in commands.enumerated() {
