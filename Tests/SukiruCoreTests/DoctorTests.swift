@@ -215,12 +215,16 @@ extension DoctorTests {
         let hooks = try #require(report.hookInventory)
         let extensions = try #require(report.extensionInventory)
         let item = try #require(extensions.extensions.first { $0.name == "keep" })
+        let toggle = HookCleanupRequest(action: "disable-extension", extensionID: item.id)
         let plan = try HookCleanupPlanner(environment: environment).plan(
             requests: [
                 HookCleanupRequest(hookID: hooks.hooks.first?.id),
-                HookCleanupRequest(action: "disable-extension", extensionID: item.id)
+                toggle
             ],
             inventory: hooks, extensions: extensions)
+        let completed = Set(plan.batch.findingRefs.map(\.findingID))
+        #expect(completed.contains(HookCleanupPlanner.reference(for: toggle)))
+        #expect(!completed.contains(item.id))
         #expect(plan.batch.commands.count == 1)
         try HookExecutionPreflight.validate(plan.batch, environment: environment)
     }
