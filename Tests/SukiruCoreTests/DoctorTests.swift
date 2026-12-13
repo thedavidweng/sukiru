@@ -35,7 +35,11 @@ struct DoctorTests {
         #expect(
             String(bytes: review.stdout, encoding: .utf8)?.contains("Shell command missing-tool")
                 == true)
-        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run"], environment: env)
+        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run", "--json"], environment: env)
+        print(
+            "DIAG gemini dry-run exit=\(preview.exitCode)\n"
+                + String(decoding: preview.stdout, as: UTF8.self) + "\n"
+                + String(decoding: preview.stderr, as: UTF8.self))
         #expect(preview.exitCode == 0)
         #expect(try read("/.claude/settings.json") == hooks)
         #expect(try read("/.cursor/mcp.json") == servers)
@@ -110,7 +114,11 @@ extension DoctorTests {
             }}
             """
         try tree.file("home/.gemini/settings.json", contents: settings)
-        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run"], environment: env)
+        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run", "--json"], environment: env)
+        print(
+            "DIAG gemini dry-run exit=\(preview.exitCode)\n"
+                + String(decoding: preview.stdout, as: UTF8.self) + "\n"
+                + String(decoding: preview.stderr, as: UTF8.self))
         #expect(preview.exitCode == 0)
         let result = try CLIRunner.run(
             ["doctor", "--fix", "--yes", "--confirm-dangerous", "--json"], environment: env)
