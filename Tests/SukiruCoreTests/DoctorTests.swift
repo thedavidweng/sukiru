@@ -278,4 +278,31 @@ extension DoctorTests {
         #expect(findings.count == 1)
         #expect(findings.first?.repair == nil)
     }
+
+    @Test("Line endings and unsupported later arguments do not hide a literal script")
+    func argumentBoundaries() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let config = """
+            [mcp_servers.crlf]
+            command = "/bin/sh"
+            args = [
+              '\(home)/missing'
+            ]
+            [mcp_servers.partial]
+            command = "/bin/sh"
+            args = ['\(home)/missing', '''multi
+            line''']
+            """
+        try tree.file(
+            "home/.codex/config.toml", contents: config.replacingOccurrences(of: "\n", with: "\r\n")
+        )
+        let environment = ExecutorTestSupport.environment(home: home)
+        let findings = AgentDoctor(environment: environment).inspect(
+            AgentExtensionReader(environment: environment).read())
+        #expect(findings.map(\.entry) == ["crlf", "partial"])
+        #expect(findings.allSatisfy { $0.reason.contains(home + "/missing") })
+        #expect(findings.compactMap(\.repair).count == 1)
+        #expect(findings.last?.repair == nil)
+    }
 }

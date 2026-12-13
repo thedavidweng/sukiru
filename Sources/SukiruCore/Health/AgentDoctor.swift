@@ -49,10 +49,12 @@ public struct AgentDoctor {
                     let command = server["command"]
                 else { continue }
                 let words = command.arrayValue ?? [command] + (server["args"]?.arrayValue ?? [])
-                let argv = words.compactMap(\.stringValue)
+                let argv = words.prefix { $0.stringValue != nil }.compactMap(\.stringValue)
                 let issue: Issue?
                 if argv.count != words.count {
-                    issue = Issue(reason: "Command is not a string or a list of strings")
+                    let reason =
+                        check(argv)?.reason ?? "Cannot read command or arguments as strings"
+                    issue = Issue(reason: reason)
                 } else {
                     // A shell wrapper can hide a missing target; report it for review only.
                     issue = check(argv) ?? shellReview(argv)

@@ -41,7 +41,10 @@ enum TOMLServerTables {
                     current = Table(name: keys[1], header: index, end: lines.count)
                 }
             } else if current != nil, !inSubtable, let (key, value) = field(line) {
-                let rest = lines[(index + 1)..<end].map(HookTOMLDocument.withoutComment)
+                let rest = lines[(index + 1)..<end].map {
+                    HookTOMLDocument.withoutComment($0).trimmingCharacters(
+                        in: .whitespacesAndNewlines)
+                }
                 current?.fields[key] = (index, ([value] + rest).joined(separator: " "))
             }
         }
@@ -64,23 +67,26 @@ enum TOMLServerTables {
                 else { continue }
                 server[key] = .string(decoded)
             }
-            if let raw = table.fields["args"]?.value, let args = arguments(raw) {
-                server["args"] = .array(args)
+            if let raw = table.fields["args"]?.value {
+                server["args"] = .array(argumentPrefix(raw))
             }
             result[table.name] = .object(server)
         }
         return result
     }
 
-    private static func arguments(_ value: String) -> [JSONValue]? {
-        guard value.first == "[" else { return nil }
+    /// Preserve literal arguments before unsupported syntax. A non-string sentinel
+    /// prevents the doctor from treating a partial parse as a complete command.
+    private static func argumentPrefix(_ value: String) -> [JSONValue] {
+        guard value.first == "[" else { return [.null] }
         var rest = value.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
         var result: [JSONValue] = []
         while rest != "]" {
-            guard let (argument, tail) = PluginTOMLReader.quoted(rest) else { return nil }
+            guard let (argument, tail) = PluginTOMLReader.quoted(rest),
+                tail == "]" || tail.first == ","
+            else { return result + [.null] }
             result.append(.string(argument))
             if tail == "]" { return result }
-            guard tail.first == "," else { return nil }
             rest = tail.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return result
