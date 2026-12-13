@@ -116,6 +116,7 @@ extension DoctorTests {
             ["doctor", "--fix", "--yes", "--confirm-dangerous", "--json"], environment: env)
         #expect(result.exitCode == 0)
         let after = try String(contentsOfFile: home + "/.gemini/settings.json", encoding: .utf8)
+        print("DIAG gemini after fix:\n" + after)
         #expect(!after.contains("missing-hook") && !after.contains("missing-server"))
         let parsed = try #require(
             try JSONSerialization.jsonObject(with: Data(after.utf8)) as? [String: Any])
