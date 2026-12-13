@@ -28,7 +28,7 @@ struct HookHealthSection: View {
                     ForEach(hook.evidence, id: \.self) { Text(verbatim: $0) }
                     Button("Inspect Hook") { state.inspectHook(hook) }
                         .accessibilityIdentifier("sukiru.health.hooks.inspect.\(hook.id)")
-                        .help("Inspect the handler, producer evidence, and cleanup options")
+                        .help("Inspect the handler, the app that added it, and cleanup options")
                 } label: {
                     HStack {
                         Text(verbatim: hook.source.host.displayName + " · " + hook.event)

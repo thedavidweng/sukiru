@@ -23,11 +23,11 @@ struct PluginHealthSection: View {
                         }
                     }
                     Link(
-                        "Producer Migration Instructions",
+                        "Plugin Migration Guide",
                         destination: URL(string: PluginLocalDisable.migrationURL)!
                     )
                     .accessibilityIdentifier("sukiru.plugins.health.migration.\(finding.id)")
-                    .help("Open the official producer migration guide")
+                    .help("Open OpenCode's plugin migration guide")
                     if let plugin = state.report?.pluginInventory?.installations.first(where: {
                         $0.id == finding.pluginID
                     }) {
