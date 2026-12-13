@@ -122,9 +122,14 @@ enum TOMLServerTables {
         if end == lines.count {
             // The last table: keep the final newline and drop the blank lines that separated it.
             end = lines.last == "" ? end - 1 : end
-            while start > 0, lines[start - 1].trimmingCharacters(in: .whitespaces).isEmpty {
+            while start > 0, lines[start - 1].allSatisfy(\.isWhitespace) {
                 start -= 1
             }
+        }
+        // Splitting on LF leaves the CR on the preceding line. Remove both halves
+        // when that separator becomes EOF in a file with no final newline.
+        if end == lines.count, start > 0, lines[start - 1].hasSuffix("\r") {
+            lines[start - 1].removeLast()
         }
         lines.removeSubrange(start..<end)
         var expected = servers(text)

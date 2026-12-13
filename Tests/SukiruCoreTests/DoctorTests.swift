@@ -305,4 +305,12 @@ extension DoctorTests {
         #expect(findings.compactMap(\.repair).count == 1)
         #expect(findings.last?.repair == nil)
     }
+
+    @Test("Removing a final TOML table preserves CRLF and EOF", arguments: ["", "\r\n"])
+    func finalTable(ending: String) throws {
+        let prefix = "title = 'test'\r\nvalue = true"
+        let text = prefix + "\r\n\r\n[mcp_servers.last]\r\ncommand = '/missing'" + ending
+        let edited = try AgentConfigEdit.tomlRemove(server: "last").apply(Data(text.utf8))
+        #expect(edited == Data((prefix + ending).utf8))
+    }
 }
