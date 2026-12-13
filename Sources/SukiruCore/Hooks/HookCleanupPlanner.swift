@@ -125,7 +125,14 @@ public struct HookCleanupPlanner: Sendable {
         commands += try extensionCommands(changes, instructions: &instructions)
         commands = try Self.combineSharedFileEdits(commands)
         try Self.rejectRepeatedFiles(commands)
-        let removedExtensions = changes.map(\.item)
+        let extensionRefs = changes.flatMap { change in
+            if change.action == .remove {
+                return userReferences([change.item.id], rule: "extension-cleanup")
+            }
+            let request = HookCleanupRequest(
+                action: change.action.rawValue + "-extension", extensionID: change.item.id)
+            return userReferences([Self.reference(for: request)], rule: Self.editRuleID)
+        }
         if disableOrca {
             commands.append(try orcaCommand(inventory: inventory))
         }
@@ -139,14 +146,14 @@ public struct HookCleanupPlanner: Sendable {
                     workspaceID: hook.source.scopeRoot == environment.home
                         ? "user" : "project:" + hook.source.scopeRoot)
             } + selection.edits.map { editReference($0, inventory: inventory) }
-            + userReferences(removedExtensions.map(\.id), rule: "extension-cleanup")
+            + extensionRefs
             + userReferences(selection.sweptProducers.sorted(), rule: Self.sweepRuleID)
         let batch = CommandBatch(
             id: UUID().uuidString, createdAt: ISO8601DateFormatter().string(from: Date()),
             findingRefs: refs, decisions: [], commands: commands, snapshotID: nil, status: .proposed
         )
         return HookCleanupPlan(
-            batch: batch, hooks: affected, helperPaths: helpers, extensions: removedExtensions,
+            batch: batch, hooks: affected, helperPaths: helpers, extensions: changes.map(\.item),
             instructions: instructions)
     }
 

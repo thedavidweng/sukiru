@@ -174,7 +174,7 @@ extension DoctorTests {
             contents: """
                 [hooks.state."\(home)/.codex/hooks.json:pre_tool_use:0:0"]
                 trusted_hash = "a"
-                  [hooks.state."\(home)/.codex/hooks.json:pre_tool_use:0:1"]
+                  [ hooks.state."\(home)/.codex/hooks.json:pre_tool_use:0:1" ]
                   trusted_hash = "b"
                 """)
         let doctor = AgentDoctor(
@@ -183,5 +183,45 @@ extension DoctorTests {
         let findings = doctor.inspect(HookInventory(hooks: [], issues: []))
         #expect(findings.count == 1)
         #expect(findings.first?.entry.hasSuffix(":0:1") == true)
+    }
+
+    @Test("An empty Codex settings object leaves trust entries unmatched")
+    func emptyHooks() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        try tree.file("home/.codex/hooks.json", contents: "{}")
+        try tree.file(
+            "home/.codex/config.toml",
+            contents: """
+                [ hooks.state."\(home)/.codex/hooks.json:stop:0:0" ]
+                trusted_hash = "a"
+                """)
+        let doctor = AgentDoctor(environment: ExecutorTestSupport.environment(home: home))
+        #expect(doctor.inspect(HookInventory(hooks: [], issues: [])).count == 1)
+    }
+
+    @Test("Preflight keeps MCP disable when folded into a hook removal")
+    func sharedToggle() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        try tree.file(
+            "home/.gemini/settings.json",
+            contents: """
+                {"hooks":{"AfterTool":[{"hooks":[{"type":"command","command":"/bin/sh"}]}]},
+                 "mcpServers":{"keep":{"command":"/bin/sh"}}}
+                """)
+        let environment = ExecutorTestSupport.environment(home: home)
+        let report = try ScanEngine(environment: environment).scan(ScanRequest(scope: .user))
+        let hooks = try #require(report.hookInventory)
+        let extensions = try #require(report.extensionInventory)
+        let item = try #require(extensions.extensions.first { $0.name == "keep" })
+        let plan = try HookCleanupPlanner(environment: environment).plan(
+            requests: [
+                HookCleanupRequest(hookID: hooks.hooks.first?.id),
+                HookCleanupRequest(action: "disable-extension", extensionID: item.id)
+            ],
+            inventory: hooks, extensions: extensions)
+        #expect(plan.batch.commands.count == 1)
+        try HookExecutionPreflight.validate(plan.batch, environment: environment)
     }
 }

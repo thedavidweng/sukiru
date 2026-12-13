@@ -32,7 +32,7 @@ enum HookExecutionPreflight {
                 HookCleanupRequest(hookID: $0.id)
             } + edits + sweeps + extensionRequests
         let extensions =
-            extensionRequests.isEmpty
+            extensionRequests.isEmpty && !edits.contains { $0.extensionID != nil }
             ? ExtensionInventory(extensions: [])
             : AgentExtensionReader(environment: environment).read()
         let allowed = try HookCleanupPlanner(environment: environment).plan(

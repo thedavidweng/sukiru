@@ -122,16 +122,17 @@ public struct AgentDoctor {
     // Trust records are indexed by position. Never edit or reassign trust from an index alone.
     private func orphanStates() -> [DoctorFinding] {
         let root = environment.externalValue(for: "CODEX_HOME") ?? environment.home + "/.codex"
-        let path = root + "/config.toml"
-        let source = root + "/hooks.json"
+        let path = HostPathResolver.join(root, "config.toml")
+        let source = HostPathResolver.join(root, "hooks.json")
         guard let text = try? String(contentsOfFile: path, encoding: .utf8),
             let file = HostConfigFile.json(source),
-            let groups = file.value(at: ["hooks"])?.objectValue
+            let object = file.value.objectValue,
+            let groups = (object["hooks"] ?? .object([:])).objectValue
         else { return [] }
         return text.components(separatedBy: .newlines).compactMap { rawLine in
             // TOML allows leading whitespace before a table header.
             let line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard line.hasPrefix("[hooks.state."), let keys = try? PluginTOMLReader.tableKeys(line),
+            guard line.hasPrefix("["), let keys = try? PluginTOMLReader.tableKeys(line),
                 keys.count == 3, keys.prefix(2) == ["hooks", "state"],
                 keys[2].hasPrefix(source + ":")
             else { return nil }
