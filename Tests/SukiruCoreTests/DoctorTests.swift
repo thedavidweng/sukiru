@@ -225,3 +225,53 @@ extension DoctorTests {
         try HookExecutionPreflight.validate(plan.batch, environment: environment)
     }
 }
+
+extension DoctorTests {
+    @Test("TOML examples stay intact and interpreter arguments retain their boundaries")
+    func tomlScripts() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let example = """
+            instructions = '''
+            [mcp_servers.example]
+            command = "/missing/example"
+            '''
+            """
+        let config = """
+            \(example)
+            [mcp_servers.script]
+            command = "/bin/sh"
+            args = [
+              '\(home)/missing script', # script
+              "--test",
+            ]
+            """
+        try tree.file("home/.codex/config.toml", contents: config)
+        let environment = ExecutorTestSupport.environment(home: home)
+        let inventory = AgentExtensionReader(environment: environment).read()
+        let findings = AgentDoctor(environment: environment).inspect(inventory)
+        #expect(findings.map(\.entry) == ["script"])
+        #expect(findings.first?.repair != nil)
+        #expect(throws: HookError.self) {
+            try TOMLServerTables.removing(config, name: "example")
+        }
+        #expect(try TOMLServerTables.removing(config, name: "script") == example)
+    }
+
+    @Test("Node may resolve a missing literal entry to an existing JavaScript file")
+    func nodeResolution() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        try tree.file("home/tool.js", contents: "")
+        try tree.file(
+            "home/.cursor/mcp.json",
+            contents: """
+                {"mcpServers":{"entry":{"command":"node","args":["\(home)/tool"]}}}
+                """)
+        let environment = ExecutorTestSupport.environment(home: home)
+        let findings = AgentDoctor(environment: environment).inspect(
+            AgentExtensionReader(environment: environment).read())
+        #expect(findings.count == 1)
+        #expect(findings.first?.repair == nil)
+    }
+}

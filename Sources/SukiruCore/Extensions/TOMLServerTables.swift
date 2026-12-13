@@ -23,8 +23,9 @@ enum TOMLServerTables {
             }
             current = nil
         }
-        for (index, raw) in lines.enumerated() {
-            let line = raw.trimmingCharacters(in: .whitespaces)
+        let starts = CodexPluginLayout.statementStarts(lines)
+        for (index, end) in zip(starts, starts.dropFirst() + [lines.count]) {
+            let line = lines[index].trimmingCharacters(in: .whitespacesAndNewlines)
             if line.hasPrefix("[") {
                 let keys = try headerKeys(line)
                 if keys.count > 2, keys[0] == "mcp_servers", keys[1] == current?.name {
@@ -40,7 +41,8 @@ enum TOMLServerTables {
                     current = Table(name: keys[1], header: index, end: lines.count)
                 }
             } else if current != nil, !inSubtable, let (key, value) = field(line) {
-                current?.fields[key] = (index, value)
+                let rest = lines[(index + 1)..<end].map(HookTOMLDocument.withoutComment)
+                current?.fields[key] = (index, ([value] + rest).joined(separator: " "))
             }
         }
         close(at: lines.count)
@@ -62,7 +64,24 @@ enum TOMLServerTables {
                 else { continue }
                 server[key] = .string(decoded)
             }
+            if let raw = table.fields["args"]?.value, let args = arguments(raw) {
+                server["args"] = .array(args)
+            }
             result[table.name] = .object(server)
+        }
+        return result
+    }
+
+    private static func arguments(_ value: String) -> [JSONValue]? {
+        guard value.first == "[" else { return nil }
+        var rest = value.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
+        var result: [JSONValue] = []
+        while rest != "]" {
+            guard let (argument, tail) = PluginTOMLReader.quoted(rest) else { return nil }
+            result.append(.string(argument))
+            if tail == "]" { return result }
+            guard tail.first == "," else { return nil }
+            rest = tail.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return result
     }

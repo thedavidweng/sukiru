@@ -100,7 +100,12 @@ public struct AgentDoctor {
                 interpreter),
             words.count > 1, words[1].hasPrefix("/")
         else { return nil }
-        return target(words[1], executable: false)
+        guard let issue = target(words[1], executable: false) else { return nil }
+        // Node resolves extensions and package directories at runtime.
+        if interpreter == "node" {
+            return Issue(reason: "Check Node entry resolution: " + words[1])
+        }
+        return issue
     }
 
     private func target(_ path: String, executable: Bool) -> Issue? {
@@ -129,9 +134,10 @@ public struct AgentDoctor {
             let object = file.value.objectValue,
             let groups = (object["hooks"] ?? .object([:])).objectValue
         else { return [] }
-        return text.components(separatedBy: .newlines).compactMap { rawLine in
+        let lines = text.components(separatedBy: "\n")
+        return CodexPluginLayout.statementStarts(lines).compactMap { index in
             // TOML allows leading whitespace before a table header.
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            let line = lines[index].trimmingCharacters(in: .whitespacesAndNewlines)
             guard line.hasPrefix("["), let keys = try? PluginTOMLReader.tableKeys(line),
                 keys.count == 3, keys.prefix(2) == ["hooks", "state"],
                 keys[2].hasPrefix(source + ":")

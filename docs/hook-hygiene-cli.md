@@ -141,7 +141,8 @@ rollback limits. To restore captured files, repeat the rollback without
 `--dry-run`. To select individual entries, pass just their `repair` objects
 as a JSON array to `hooks plan --requests`.
 
-`[review]` includes permission problems, PATH misses, shell wrappers and Codex
+`[review]` includes permission problems, PATH misses, shell wrappers,
+Node entry paths that may resolve at runtime, and Codex
 trust indices with no matching handler in the readable user hooks file.
 Indices alone cannot establish which command was trusted. Doctor leaves
 trust records untouched. Inspection JSON contains findings, while a nonempty
