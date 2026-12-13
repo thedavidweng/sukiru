@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.1](https://github.com/thedavidweng/sukiru/compare/v1.23.0...v1.23.1) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **ui:** replace internal jargon in hook, plugin and site copy ([#144](https://github.com/thedavidweng/sukiru/issues/144)) ([2be36a4](https://github.com/thedavidweng/sukiru/commit/2be36a40474c6a2bb1e717d818491626c8462807))
+
 ## [1.23.0](https://github.com/thedavidweng/sukiru/compare/v1.22.0...v1.23.0) (2026-12-13)
 
 
