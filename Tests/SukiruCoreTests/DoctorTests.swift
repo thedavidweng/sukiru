@@ -35,11 +35,7 @@ struct DoctorTests {
         #expect(
             String(bytes: review.stdout, encoding: .utf8)?.contains("Shell command missing-tool")
                 == true)
-        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run", "--json"], environment: env)
-        print(
-            "DIAG gemini dry-run exit=\(preview.exitCode)\n"
-                + String(decoding: preview.stdout, as: UTF8.self) + "\n"
-                + String(decoding: preview.stderr, as: UTF8.self))
+        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run"], environment: env)
         #expect(preview.exitCode == 0)
         #expect(try read("/.claude/settings.json") == hooks)
         #expect(try read("/.cursor/mcp.json") == servers)
@@ -106,32 +102,27 @@ extension DoctorTests {
         let settings = """
             {"hooks":{"AfterTool":[{"hooks":[
               {"type":"command","command":"\(home)/missing-hook"},
-              {"type":"command","command":"/bin/true"}
+              {"type":"command","command":"/bin/sh"}
             ]}]},
              "mcpServers":{
               "bad":{"command":"\(home)/missing-server"},
-              "keep":{"command":"/bin/true"}
+              "keep":{"command":"/bin/sh"}
             }}
             """
         try tree.file("home/.gemini/settings.json", contents: settings)
-        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run", "--json"], environment: env)
-        print(
-            "DIAG gemini dry-run exit=\(preview.exitCode)\n"
-                + String(decoding: preview.stdout, as: UTF8.self) + "\n"
-                + String(decoding: preview.stderr, as: UTF8.self))
+        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run"], environment: env)
         #expect(preview.exitCode == 0)
         let result = try CLIRunner.run(
             ["doctor", "--fix", "--yes", "--confirm-dangerous", "--json"], environment: env)
         #expect(result.exitCode == 0)
         let after = try String(contentsOfFile: home + "/.gemini/settings.json", encoding: .utf8)
-        print("DIAG gemini after fix:\n" + after)
         #expect(!after.contains("missing-hook") && !after.contains("missing-server"))
         let parsed = try #require(
             try JSONSerialization.jsonObject(with: Data(after.utf8)) as? [String: Any])
         let hooks = try #require(
             (parsed["hooks"] as? [String: Any])?["AfterTool"] as? [[String: Any]])
         let handlers = hooks.flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
-        #expect(handlers.compactMap { $0["command"] as? String } == ["/bin/true"])
+        #expect(handlers.compactMap { $0["command"] as? String } == ["/bin/sh"])
         let servers = try #require(parsed["mcpServers"] as? [String: Any])
         #expect(servers.keys.sorted() == ["keep"])
         let record = try #require(try result.jsonObject())
