@@ -285,10 +285,12 @@ extension AppState {
             if record?.batchStatus == .succeeded {
                 let completed = Set(pendingBatch.findingRefs.map(\.findingID))
                 hookState.queue.removeAll { item in
-                    item.isCleanup
-                        ? item.hooks.allSatisfy { completed.contains($0.id) }
-                            && item.extensions.allSatisfy { completed.contains($0.id) }
-                        : completed.contains(HookCleanupPlanner.reference(for: item.request))
+                    let toggles = ["enable-extension", "disable-extension"]
+                    if !item.isCleanup || toggles.contains(item.request.action) {
+                        return completed.contains(HookCleanupPlanner.reference(for: item.request))
+                    }
+                    return item.hooks.allSatisfy { completed.contains($0.id) }
+                        && item.extensions.allSatisfy { completed.contains($0.id) }
                 }
             }
         }

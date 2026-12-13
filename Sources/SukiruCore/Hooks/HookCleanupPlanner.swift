@@ -123,8 +123,16 @@ public struct HookCleanupPlanner: Sendable {
         let changes = Dictionary(grouping: selection.extensions, by: \.key).values
             .compactMap(\.first).sorted { $0.key < $1.key }
         commands += try extensionCommands(changes, instructions: &instructions)
+        commands = try Self.combineSharedFileEdits(commands)
         try Self.rejectRepeatedFiles(commands)
-        let removedExtensions = changes.map(\.item)
+        let extensionRefs = changes.flatMap { change in
+            if change.action == .remove {
+                return userReferences([change.item.id], rule: "extension-cleanup")
+            }
+            let request = HookCleanupRequest(
+                action: change.action.rawValue + "-extension", extensionID: change.item.id)
+            return userReferences([Self.reference(for: request)], rule: Self.editRuleID)
+        }
         if disableOrca {
             commands.append(try orcaCommand(inventory: inventory))
         }
@@ -138,14 +146,14 @@ public struct HookCleanupPlanner: Sendable {
                     workspaceID: hook.source.scopeRoot == environment.home
                         ? "user" : "project:" + hook.source.scopeRoot)
             } + selection.edits.map { editReference($0, inventory: inventory) }
-            + userReferences(removedExtensions.map(\.id), rule: "extension-cleanup")
+            + extensionRefs
             + userReferences(selection.sweptProducers.sorted(), rule: Self.sweepRuleID)
         let batch = CommandBatch(
             id: UUID().uuidString, createdAt: ISO8601DateFormatter().string(from: Date()),
             findingRefs: refs, decisions: [], commands: commands, snapshotID: nil, status: .proposed
         )
         return HookCleanupPlan(
-            batch: batch, hooks: affected, helperPaths: helpers, extensions: removedExtensions,
+            batch: batch, hooks: affected, helperPaths: helpers, extensions: changes.map(\.item),
             instructions: instructions)
     }
 
@@ -161,6 +169,53 @@ public struct HookCleanupPlanner: Sendable {
             }
         }
         return try AgentExtensionMutation.merged(routed)
+    }
+
+    /// Gemini keeps hooks and MCP servers in one settings.json. A hook removal rewrites the
+    /// file while an MCP removal edits it, and both check the scanned hash, so fold the MCP
+    /// edits into the hook replacement and write the file once.
+    private static func combineSharedFileEdits(
+        _ commands: [BatchCommand]
+    ) throws -> [BatchCommand] {
+        var folded: [Int: BatchCommand] = [:]
+        var dropped: Set<Int> = []
+        for (index, command) in commands.enumerated() {
+            guard
+                case .replaceHookSource(let path, let hash, let contents)? = command.fileOperation,
+                let replacement = Data(base64Encoded: contents)
+            else { continue }
+            let shared = commands.indices.filter { other in
+                guard other != index,
+                    case .editAgentConfig(let editPath, _, _)? = commands[other].fileOperation
+                else { return false }
+                return editPath == path
+            }
+            guard !shared.isEmpty else { continue }
+            var result = replacement
+            for other in shared {
+                guard case .editAgentConfig(_, _, let encoded)? = commands[other].fileOperation
+                else { continue }
+                let edits = try JSONDecoder().decode(
+                    [AgentConfigEdit].self, from: Data(encoded.utf8))
+                result = try AgentConfigEdit.apply(edits, to: result)
+                dropped.insert(other)
+            }
+            let intents = ([command] + shared.map { commands[$0] }).map(\.intent)
+                .joined(separator: "; ")
+            folded[index] = BatchCommand(
+                argv: [
+                    "sukiru-fileop", "replace-hook-source", path, hash,
+                    result.base64EncodedString()
+                ],
+                displayString: command.displayString, owningCLI: command.owningCLI,
+                intent: intents, dangerFlags: command.dangerFlags, warning: command.warning,
+                atRiskSkills: command.atRiskSkills,
+                workingDirectory: command.workingDirectory, captureRoots: command.captureRoots,
+                hookPreconditions: command.hookPreconditions)
+        }
+        return commands.indices.compactMap { index in
+            dropped.contains(index) ? nil : folded[index] ?? commands[index]
+        }
     }
 
     /// Each command checks its file's scanned hash, so a second edit to that file would fail.
