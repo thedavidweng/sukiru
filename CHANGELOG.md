@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.23.0](https://github.com/thedavidweng/sukiru/compare/v1.22.0...v1.23.0) (2026-12-13)
+
+
+### ✨ Features
+
+* **cli:** diagnose and repair missing hook and MCP targets ([#148](https://github.com/thedavidweng/sukiru/issues/148)) ([f3cfeb5](https://github.com/thedavidweng/sukiru/commit/f3cfeb5938e4c8afe6b8e1b6879f763d48cf986e))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** reject stale agent links and keep one package policy ([75d286e](https://github.com/thedavidweng/sukiru/commit/75d286e98f489d1865a48edbcd6152f9d5aa1da7))
+
+
+### ♻️ Refactoring
+
+* simplify core, CLI, plugin, and SwiftUI app internals ([#145](https://github.com/thedavidweng/sukiru/issues/145)) ([d9270c1](https://github.com/thedavidweng/sukiru/commit/d9270c1d7bf6baa177b010ba0af2441b4dc2a4d1))
+
 ## [1.22.0](https://github.com/thedavidweng/sukiru/compare/v1.21.0...v1.22.0) (2026-12-07)
 
 
