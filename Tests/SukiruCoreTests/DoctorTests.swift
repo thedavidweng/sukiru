@@ -117,7 +117,14 @@ extension DoctorTests {
         #expect(result.exitCode == 0)
         let after = try String(contentsOfFile: home + "/.gemini/settings.json", encoding: .utf8)
         #expect(!after.contains("missing-hook") && !after.contains("missing-server"))
-        #expect(after.contains("/bin/true") && after.contains("keep"))
+        let parsed = try #require(
+            try JSONSerialization.jsonObject(with: Data(after.utf8)) as? [String: Any])
+        let hooks = try #require(
+            (parsed["hooks"] as? [String: Any])?["AfterTool"] as? [[String: Any]])
+        let handlers = hooks.flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
+        #expect(handlers.compactMap { $0["command"] as? String } == ["/bin/true"])
+        let servers = try #require(parsed["mcpServers"] as? [String: Any])
+        #expect(servers.keys.sorted() == ["keep"])
         let record = try #require(try result.jsonObject())
         let batch = try #require(record["batchID"] as? String)
         let undo = try CLIRunner.run(["rollback", "--batch", batch, "--yes"], environment: env)
