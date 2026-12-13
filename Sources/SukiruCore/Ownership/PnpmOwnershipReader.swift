@@ -153,10 +153,8 @@ struct PnpmOwnershipReader {
     }
 
     private static func validPackageName(_ name: String) -> Bool {
-        let parts = name.split(separator: "/", omittingEmptySubsequences: false)
-        return !name.isEmpty && !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." })
-            && (parts.count == 1 || (parts.count == 2 && name.hasPrefix("@")))
-            && !name.contains("\\")
+        guard let parts = PnpmPackageNameComponents.parts(of: name) else { return false }
+        return parts.count == 1 || (parts.count == 2 && name.hasPrefix("@"))
     }
 
     private func object(at path: String, projectRoot root: String) -> [String: Any]? {
@@ -165,5 +163,14 @@ struct PnpmOwnershipReader {
                 .safeContents(at: path, projectRoot: root)
         else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+}
+
+enum PnpmPackageNameComponents {
+    static func parts(of name: String) -> [Substring]? {
+        guard !name.isEmpty, !name.contains("\\") else { return nil }
+        let parts = name.split(separator: "/", omittingEmptySubsequences: false)
+        guard !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else { return nil }
+        return parts
     }
 }

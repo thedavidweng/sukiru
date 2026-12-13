@@ -38,7 +38,7 @@ extension AppState {
     /// Opens the source picker for an orphan, looking it up unless a result
     /// is already on hand.
     func findSource(for skill: Skill) {
-        sourceSheetSkill = skill
+        librarySheet = .orphanSource(skill)
         switch sourceLookup(for: skill) {
         case .searching, .found: break
         case .failed, nil: lookUpSources(for: [skill], queueMatches: false)

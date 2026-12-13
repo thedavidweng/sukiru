@@ -160,16 +160,12 @@ extension PluginInventoryReader {
             listing.displayName = entry["displayName"] as? String
             listing.summary = entry["description"] as? String
             listing.logo = PluginManifestDetails(entry, root: root).logo
-            listing.author =
-                (entry["author"] as? [String: Any])?["name"] as? String
-                ?? entry["author"] as? String
-            listing.homepage = entry["homepage"] as? String
+            listing.author = CatalogFields.authorObjectOrString(entry)
+            listing.homepage = CatalogFields.homepage(entry)
             listing.repository = entry["repository"] as? String
-            listing.license = entry["license"] as? String
-            listing.categories =
-                (entry["category"] as? String).map { [$0] }
-                ?? entry["category"] as? [String]
-            listing.keywords = entry["keywords"] as? [String]
+            listing.license = CatalogFields.license(entry)
+            listing.categories = CatalogFields.categoryStringOrArray(entry)
+            listing.keywords = CatalogFields.keywords(in: entry)
             listing.suggestedPrompts = entry["suggestedPrompts"] as? [String]
             return listing
         }

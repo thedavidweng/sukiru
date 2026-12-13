@@ -99,9 +99,8 @@ public enum PluginLocalDisable {
             guard plugin.host == .opencode, plugin.installationStatus == "discovered",
                 let path = plugin.path
             else { return false }
-            let root = URL(fileURLWithPath: path).deletingLastPathComponent()
-                .resolvingSymlinksInPath().path
-            return resolved == root || resolved.hasPrefix(root + "/")
+            let root = URL(fileURLWithPath: path).deletingLastPathComponent().path
+            return PathContainment.contains(resolved, in: root)
         }
         if inside {
             throw PluginLifecycleError(
@@ -115,9 +114,6 @@ public enum PluginLocalDisable {
         if request.scopeRoot != environment.home {
             return HostPathResolver.join(request.scopeRoot, ".opencode")
         }
-        return environment.externalValue(for: "OPENCODE_CONFIG_DIR")
-            ?? HostPathResolver.join(
-                environment.xdgConfigHome ?? environment.externalValue(for: "XDG_CONFIG_HOME")
-                    ?? HostPathResolver.join(environment.home, ".config"), "opencode")
+        return HostPathResolver.openCodeConfigDirectory(environment: environment)
     }
 }

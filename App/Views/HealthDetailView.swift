@@ -17,7 +17,7 @@ struct HealthDetailView: View {
         } else if state.selectedFindingIDs.count > 1 {
             ContentUnavailableView {
                 Label(
-                    "\(state.selectedFindingIDs.count) findings selected",
+                    "\(state.selectedFindingIDs.count) problems selected",
                     systemImage: "stethoscope")
             }
         } else {

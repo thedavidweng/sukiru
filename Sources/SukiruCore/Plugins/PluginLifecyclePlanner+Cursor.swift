@@ -4,23 +4,12 @@ extension PluginLifecyclePlanner {
     func cursorCapabilities(
         probe: PluginLifecycleProbe, version: String
     ) throws -> PluginLifecycleCapabilities {
-        var native: [String] = []
-        var limits: [String: String] = [:]
-        for action in PluginLifecycleRequest.actions where action != "disable-local" {
-            let request = PluginLifecycleRequest(
-                host: .cursor, action: action, target: "demo", scope: "user",
-                scopeRoot: environment.home)
-            if let limit = cursorLimitation(request) {
-                limits[action] = limit
-            } else {
-                do {
-                    try cursorHelp(action, probe: probe)
-                    native.append(action)
-                } catch { limits[action] = error.localizedDescription }
-            }
-        }
-        return PluginLifecycleCapabilities(
-            host: .cursor, version: version, nativeCandidates: native, limits: limits)
+        probedCapabilities(
+            host: .cursor, version: version,
+            plan: LifecycleProbePlan(
+                actions: PluginLifecycleRequest.actions, target: { _ in "demo" },
+                probe: { try cursorHelp($0, probe: probe) }),
+            limitation: cursorLimitation)
     }
 
     private func cursorHelp(_ action: String, probe: PluginLifecycleProbe) throws {

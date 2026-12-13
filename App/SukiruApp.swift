@@ -36,176 +36,10 @@ struct SukiruApp: App {
                 .disabled(!updater.canCheckForUpdates)
             }
             SidebarCommands()
-            // Sidebar switching shortcuts. Visible in the View
-            // menu, so the shortcuts are discoverable in-app.
-            CommandGroup(after: .sidebar) {
-                sidebarCommand("Library", surface: .library, key: "1")
-                sidebarCommand("Health", surface: .health, key: "2")
-                sidebarCommand("Pending Changes", surface: .pending, key: "3")
-                sidebarCommand("Snapshots", surface: .snapshots, key: "4")
-                sidebarCommand("Discover", surface: .search, key: "5")
-                Divider()
-                // Quick Look in place. ⌘Y mirrors the
-                // Finder convention; the shortcut label in this menu is the
-                // in-app discoverability surface.
-                Button("Quick Look Selected Skill") {
-                    state.quickLookSelectedSkill()
-                }
-                .keyboardShortcut("y", modifiers: .command)
-                .disabled(!state.canQuickLookSelectedSkill())
-                Menu("Selected Skills") {
-                    SkillsSelectionActions(skills: state.selectedSkills)
-                        .environment(state)
-                }
-                .disabled(state.surface != .library || state.selectedSkills.count < 2)
-                // Deep-link without a mouse (Full Keyboard Access off
-                // means Tab never reaches the detail button, but menu items
-                // stay reachable via ⌘⇧F and Help-menu search).
-                Button("Show Findings for Selected Skill") {
-                    if let skill = state.selectedSkill() {
-                        state.showFindings(for: skill)
-                    }
-                }
-                .keyboardShortcut("f", modifiers: [.command, .shift])
-                .disabled(state.selectedSkill() == nil)
-                Button("Show All Findings") {
-                    state.clearHealthFocus()
-                }
-                .disabled(state.healthFocus == nil)
-                Divider()
-                // Reveal without a mouse (keyboard path;
-                // Full Keyboard Access off means Tab never reaches the
-                // finding-row buttons, but menu items stay reachable).
-                Button("Reveal Selected Findings in Library") {
-                    state.revealFindingsInLibrary(state.selectedFindingEntries())
-                }
-                .keyboardShortcut("l", modifiers: [.command, .shift])
-                .disabled(
-                    !state.selectedFindingEntries().contains {
-                        state.skill(matching: $0.finding) != nil
-                    })
-                Button("Toggle Selected Findings Evidence") {
-                    state.toggleSelectedFindingEvidence()
-                }
-                .keyboardShortcut("e", modifiers: [.command, .shift])
-                .disabled(state.selectedFindingEntries().isEmpty)
-                Divider()
-                // Workspace filter without a mouse (keyboard-access audit):
-                // the filter-bar option buttons are not Tab stops with Full
-                // Keyboard Access off, so ⌥⌘←/→ cycle the filter across
-                // "All" and every workspace in report order.
-                Button("Show Next Workspace") {
-                    state.cycleWorkspaceFilter(step: 1)
-                }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
-                .disabled(!state.canCycleWorkspaceFilter)
-                Button("Show Previous Workspace") {
-                    state.cycleWorkspaceFilter(step: -1)
-                }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                .disabled(!state.canCycleWorkspaceFilter)
-                Divider()
-                // Project-root management from the menu bar. Remove has no
-                // ⌘⌫ shortcut: it would beat the search field's own ⌘⌫.
-                Button("Add Project Root…") {
-                    state.addProjectRootViaPanel()
-                }
-                .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Remove Selected Project Root") {
-                    if case .project(let root) = state.libraryScope {
-                        state.removeProjectRoot(root)
-                    }
-                }
-                .disabled(!state.isProjectScopeSelected)
-                Divider()
-                Button("Refresh") {
-                    state.refresh()
-                }
-                .keyboardShortcut("r", modifiers: .command)
-                Button("Check for Skill Updates") {
-                    state.checkGitHubUpdates(state.skillsInLibraryScope)
-                }
-                .disabled(
-                    state.updateCheck.running
-                        || !state.canCheckGitHubUpdates(state.skillsInLibraryScope))
-                Button("Update All Skills") {
-                    state.updateAll(state.skillsInLibraryScope)
-                }
-                .disabled(
-                    state.batchMutationInFlight
-                        || state.updatableSkills(state.skillsInLibraryScope).isEmpty)
-            }
-            // The search/install flow, keyboard-operable: the
-            // search field's onSubmit (Return in the field) runs the query;
-            // ⌘K re-runs the current query from anywhere, ⌘⇧I opens the
-            // installer-choice sheet for the selected result.
-            CommandMenu("Discover") {
-                Button("Run Search") {
-                    state.performSearch()
-                }
-                .keyboardShortcut("k", modifiers: .command)
-                .disabled(
-                    state.searchQuery.allSatisfy(\.isWhitespace) && state.searchOwner == nil)
-                Button("Install Selected Skills…") {
-                    state.presentInstallSheet()
-                }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
-                .disabled(!state.canInstallSelectedSearchResults)
-                Button("Install from Repository…") {
-                    state.presentRepositoryInstallSheet()
-                }
-                .keyboardShortcut("i", modifiers: [.command, .option])
-            }
+            LibraryCommands(state: state)
+            DiscoverCommands(state: state)
             PluginCommands(state: state)
-            // The repair flow, fully keyboard-operable.
-            // Full Keyboard Access off means the Pending/Snapshots buttons
-            // are not Tab stops, so every step — fix deep-link, decision,
-            // batch confirmation, execute, discard, rollback — has a menu
-            // command here.
-            CommandMenu("Repair") {
-                Button("Fix Selected Finding…") {
-                    if let finding = state.selectedFinding() {
-                        state.beginRepair(for: finding)
-                    }
-                }
-                .keyboardShortcut("f", modifiers: [.command, .option])
-                .disabled(
-                    state.batchMutationInFlight
-                        || state.selectedFinding().map {
-                            !state.repairOptions(for: $0).contains { $0.action != .leave }
-                        } != false)
-                Button("Queue Selected Fixes") {
-                    state.queueFixes(state.selectedFindingEntries())
-                }
-                .disabled(
-                    state.batchMutationInFlight || state.selectedFindingEntries().isEmpty
-                        || state.fixableEntries(state.selectedFindingEntries()).count
-                            != state.selectedFindingEntries().count
-                )
-                Divider()
-                decisionCommand(.update, key: "u")
-                decisionCommand(.cleanup, key: "d")
-                decisionCommand(.adopt, key: "a")
-                decisionCommand(.arbitrate, key: "t")
-                decisionCommand(.leave, key: "l")
-                Divider()
-                Button("Execute Batch") {
-                    state.executePendingBatch()
-                }
-                .keyboardShortcut("e", modifiers: [.command, .option])
-                .disabled(!state.canExecutePendingBatch)
-                Button("Discard Batch") {
-                    state.dismissBatchConfirm()
-                }
-                .keyboardShortcut("x", modifiers: [.command, .option])
-                .disabled(state.pendingBatch == nil || state.batchMutationInFlight)
-                Divider()
-                Button("Roll Back Selected Batch") {
-                    state.rollbackSelectedBatch()
-                }
-                .keyboardShortcut("b", modifiers: [.command, .option])
-                .disabled(!state.canRollbackSelectedBatch)
-            }
+            RepairCommands(state: state)
         }
         // The standard macOS Settings scene (⌘,): settings live in their own
         // window like any native app, not in the sidebar.
@@ -214,19 +48,6 @@ struct SukiruApp: App {
                 .environment(state)
                 .environment(updater)
         }
-    }
-
-    /// A repair-decision menu command: enabled only while a draft is open
-    /// AND the decision is available (never capability-blocked — a blocked
-    /// decision shows its hint in Pending Changes instead).
-    private func decisionCommand(_ action: DecisionAction, key: KeyEquivalent) -> some View {
-        Button {
-            state.chooseRepair(action)
-        } label: {
-            Text(action.title)
-        }
-        .keyboardShortcut(key, modifiers: [.command, .option])
-        .disabled(!state.repairActionAvailable(action))
     }
 
     /// The standard About panel takes name, icon, version, and copyright from
@@ -243,15 +64,6 @@ struct SukiruApp: App {
             ])
     }
 
-    private func sidebarCommand(
-        _ title: LocalizedStringKey, surface: AppState.Surface, key: KeyEquivalent
-    ) -> some View {
-        Button(title) {
-            if surface == .library { state.libraryScope = .all }
-            state.surface = surface
-        }
-        .keyboardShortcut(key, modifiers: .command)
-    }
 }
 
 private struct PluginCommands: Commands {

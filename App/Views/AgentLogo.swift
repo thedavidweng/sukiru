@@ -78,10 +78,10 @@ struct HostLabel: View {
 }
 
 struct AgentIconStrip: View {
-    let hosts: [LibraryHostsSection.HostEntry]
+    let hosts: [SkillHostEntry]
     private let limit = 3
 
-    private var illustratedHosts: [LibraryHostsSection.HostEntry] {
+    private var illustratedHosts: [SkillHostEntry] {
         hosts.filter { AgentLogo.hasArtwork(for: $0.hostID) }
     }
 

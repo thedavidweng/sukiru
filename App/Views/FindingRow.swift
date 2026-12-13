@@ -53,15 +53,12 @@ struct FindingRow: View {
                 }
                 Spacer()
                 if let item = state.cartItem(for: finding) {
-                    Button {
+                    QueuedChangeButton(
+                        title: item.title, token: "\(row.token).queued", small: true,
+                        disabled: state.batchMutationInFlight
+                    ) {
                         state.removeFromCart(item)
-                    } label: {
-                        Label(item.title, systemImage: "checkmark.circle.fill")
                     }
-                    .controlSize(.small)
-                    .disabled(state.batchMutationInFlight)
-                    .axButtonToken("\(row.token).queued")
-                    .help("Queued in Pending Changes. Click to remove it.")
                 } else {
                     actionButtons
                 }

@@ -339,6 +339,6 @@ extension CommandBatchBuilder {
     }
 
     static func projectRoot(ofBucket bucket: String) -> String? {
-        bucket.hasPrefix("project:") ? String(bucket.dropFirst("project:".count)) : nil
+        ScopeBucket.projectRoot(in: bucket)
     }
 }

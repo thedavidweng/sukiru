@@ -17,11 +17,8 @@ struct HostRemovalSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.library.hostRemoval.title")
-                Text("Remove Skills from Agent")
-                    .font(.headline)
-            }
+            SheetTitle(
+                token: "sukiru.library.hostRemoval.title", title: "Remove Skills from Agent")
             Text("hostRemoval.explanation")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -71,16 +68,12 @@ struct HostRemovalSheet: View {
     }
 
     private var candidates: [HostSpec] {
-        guard let report = state.report, let context else { return [] }
-        return CommandBatchBuilder().hostRemovalCandidates(
-            bucket: bucket, report: report, context: context)
+        state.hostRemovalCandidates(bucket: bucket, context: context)
     }
 
     private var plan: HostRemovalPlan? {
-        guard let hostID, let report = state.report, let context else { return nil }
-        return try? CommandBatchBuilder().planHostRemoval(
-            hostID: hostID, bucket: bucket, report: report, context: context,
-            capabilities: state.capabilities)
+        guard let hostID else { return nil }
+        return state.hostRemovalPlan(hostID: hostID, bucket: bucket, context: context)
     }
 
     private var buttons: some View {

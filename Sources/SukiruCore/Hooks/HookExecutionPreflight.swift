@@ -15,19 +15,28 @@ enum HookExecutionPreflight {
         let inventory = HookInventoryReader(environment: environment).read(
             ScanRequest(), plugins: plugins)
         let ids = Set(batch.findingRefs.filter { $0.ruleID == "hook-cleanup" }.map(\.findingID))
-        let edits = batch.findingRefs.filter { $0.ruleID == HookCleanupPlanner.editRuleID }
-            .compactMap {
-                try? JSONDecoder().decode(HookCleanupRequest.self, from: Data($0.findingID.utf8))
+        let edits = try batch.findingRefs.filter { $0.ruleID == HookCleanupPlanner.editRuleID }
+            .map {
+                try JSONDecoder().decode(HookCleanupRequest.self, from: Data($0.findingID.utf8))
             }
         let sweeps = batch.findingRefs.filter { $0.ruleID == HookCleanupPlanner.sweepRuleID }.map {
             HookCleanupRequest(action: HookCleanupPlanner.sweepAction, producer: $0.findingID)
         }
+        // MCP removals can share a file with a hook removal (Gemini settings.json), and the
+        // planner folds both into one replacement, so replan them together.
+        let extensionRequests = batch.findingRefs.filter { $0.ruleID == "extension-cleanup" }.map {
+            HookCleanupRequest(action: "remove-extension", extensionID: $0.findingID)
+        }
         let requests =
             inventory.hooks.filter { ids.contains($0.id) }.map {
                 HookCleanupRequest(hookID: $0.id)
-            } + edits + sweeps
+            } + edits + sweeps + extensionRequests
+        let extensions =
+            extensionRequests.isEmpty && !edits.contains { $0.extensionID != nil }
+            ? ExtensionInventory(extensions: [])
+            : AgentExtensionReader(environment: environment).read()
         let allowed = try HookCleanupPlanner(environment: environment).plan(
-            requests: requests, inventory: inventory)
+            requests: requests, inventory: inventory, extensions: extensions)
         for mutation in mutations {
             guard let expected = allowed.batch.commands.first(where: { $0.argv == mutation.argv }),
                 mutation.captureRoots == expected.captureRoots,

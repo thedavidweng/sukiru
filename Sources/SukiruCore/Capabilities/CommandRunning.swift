@@ -111,12 +111,17 @@ public struct SystemCommandRunner: CommandRunning {
         stderrDrain.start(group: drainGroup)
         if done.wait(timeout: .now() + timeout) == .timedOut {
             process.terminate()
+            if done.wait(timeout: .now() + 0.3) == .timedOut, process.isRunning {
+                kill(process.processIdentifier, SIGKILL)
+            }
             process.waitUntilExit()
             return nil
         }
         process.waitUntilExit()
         // EOF follows process exit; the drains finish promptly.
-        _ = drainGroup.wait(timeout: .now() + 10)
+        if drainGroup.wait(timeout: .now() + 10) == .timedOut {
+            return nil
+        }
         let stdout = String(bytes: stdoutDrain.data, encoding: .utf8) ?? ""
         let stderr = String(bytes: stderrDrain.data, encoding: .utf8) ?? ""
         return ProcessOutcome(

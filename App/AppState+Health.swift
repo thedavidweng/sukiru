@@ -60,14 +60,6 @@ extension AppState {
         healthFocus = nil
     }
 
-    /// Applies the active health focus: findings implicating the focused
-    /// skill in its scope. A finding's workspace id is either the scope group
-    /// itself or a host workspace nested under it.
-    func focusedFindings(_ findings: [Finding]) -> [Finding] {
-        guard healthFocus != nil else { return findings }
-        return findings.filter(isFocused)
-    }
-
     private func isFocused(_ finding: Finding) -> Bool {
         guard let focus = healthFocus else { return true }
         guard finding.skillName == focus.skillName else { return false }
@@ -299,5 +291,26 @@ extension AppState {
 
     func toggleSelectedFindingEvidence() {
         toggleFindingEvidence(for: Set(selectedFindingEntries().map(\.id)))
+    }
+}
+
+extension AppState {
+    var visiblePluginFindings: [PluginHealthFinding] {
+        guard healthFocus == nil else { return [] }
+        return (report?.pluginInventory?.healthFindings ?? []).filter { finding in
+            guard let filter = healthWorkspaceFilter else { return true }
+            let scope =
+                finding.scopeRoot == environment.home ? "user" : "project:\(finding.scopeRoot)"
+            return filter == scope
+        }
+    }
+}
+
+extension AppState {
+    var visiblePnpmObservations: [PnpmObservation] {
+        guard healthFocus == nil else { return [] }
+        return (report?.pnpmObservations ?? []).filter {
+            healthWorkspaceFilter == nil || healthWorkspaceFilter == "project:" + $0.projectRoot
+        }
     }
 }

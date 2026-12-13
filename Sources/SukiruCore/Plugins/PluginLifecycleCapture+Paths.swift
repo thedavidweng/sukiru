@@ -59,11 +59,7 @@ extension PluginLifecycleCapture {
     /// OpenCode configuration only. Its package cache, state and data are payloads.
     private func openCodeRoots() -> [String] {
         let home = environment.home
-        let config =
-            environment.externalValue(for: "OPENCODE_CONFIG_DIR")
-            ?? HostPathResolver.join(
-                environment.xdgConfigHome ?? environment.externalValue(for: "XDG_CONFIG_HOME")
-                    ?? HostPathResolver.join(home, ".config"), "opencode")
+        let config = HostPathResolver.openCodeConfigDirectory(environment: environment)
         var roots = [config]
         if let direct = environment.externalValue(for: "OPENCODE_CONFIG") {
             roots.append(direct)

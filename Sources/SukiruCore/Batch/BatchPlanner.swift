@@ -32,8 +32,7 @@ extension CommandBatchBuilder {
         let match: Skill?
         if finding.workspaceID == "user" {
             match = candidates.first { $0.scope == .user }
-        } else if finding.workspaceID.hasPrefix("project:") {
-            let root = String(finding.workspaceID.dropFirst("project:".count))
+        } else if let root = ScopeBucket.projectRoot(in: finding.workspaceID) {
             match = candidates.first { skill in
                 skill.scope == .project
                     && skill.placements.contains { $0.path.hasPrefix(root + "/") }
@@ -66,10 +65,7 @@ extension CommandBatchBuilder {
     /// commands resolve the project literally from the process cwd, so
     /// project-scope vercel commands carry it as their workingDirectory.
     func projectRoot(of finding: Finding) -> String? {
-        guard finding.workspaceID.hasPrefix("project:") else {
-            return nil
-        }
-        return String(finding.workspaceID.dropFirst("project:".count))
+        ScopeBucket.projectRoot(in: finding.workspaceID)
     }
 
     // MARK: - update
@@ -194,7 +190,7 @@ extension CommandBatchBuilder {
         // skill's repo-relative DIRECTORY, but `gh skill install` requires
         // the exact SKILL.md path — a bare directory fails with
         // "no skills found".
-        let installPath = path.hasSuffix(".md") ? path : path + "/SKILL.md"
+        let installPath = BatchCommandFactory.githubInstallPath(path)
         let install = BatchCommandFactory.githubInstall(
             repo: BatchCommandFactory.ownerRepo(from: provenance.repo),
             path: installPath,

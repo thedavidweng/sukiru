@@ -18,15 +18,20 @@ struct LibraryView: View {
     @State private var filter = ""
     @State private var attentionOnly = false
     @State private var ownershipFilter: Ownership?
-    /// Sections the user collapsed, keyed by `SkillGroup.id`.
+    /// Sections the user collapsed, keyed by `LibrarySkillGroup.id`.
     @State private var collapsedGroups: Set<String> = []
     @State private var showingHostRemoval = false
 
     var body: some View {
-        let groups = state.report.map(groups(in:)) ?? []
+        let groups =
+            state.report.map {
+                state.libraryGroups(
+                    in: $0, attentionOnly: attentionOnly, ownershipFilter: ownershipFilter,
+                    filter: filter)
+            } ?? []
         Group {
-            switch state.scanPhase {
-            case .loading:
+            switch state.scanStatus.outcome {
+            case .none:
                 loadingState
             case .homeMissing(let path):
                 homeMissingState(path)
@@ -86,15 +91,7 @@ struct LibraryView: View {
     // MARK: - states
 
     private var loadingState: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.library.loading")
-                Text("Loading library…")
-                    .foregroundStyle(.secondary)
-            }
-        }
+        SurfaceLoadingState(token: "sukiru.library.loading", title: "Loading library…")
     }
 
     private func homeMissingState(_ path: String) -> some View {
@@ -118,18 +115,11 @@ struct LibraryView: View {
     }
 
     private func failureState(_ message: String) -> some View {
-        ContentUnavailableView {
-            HStack(spacing: 0) {
-                AXToken(token: "sukiru.library.error")
-                Label("Scan failed", systemImage: "exclamationmark.triangle")
-            }
-        } description: {
-            Text(message)
-        }
+        SurfaceFailureState(token: "sukiru.library.error", title: "Scan failed", message: message)
     }
 
     @ViewBuilder
-    private func loadedState(_ groups: [SkillGroup]) -> some View {
+    private func loadedState(_ groups: [LibrarySkillGroup]) -> some View {
         if let report = state.report, !report.skills.isEmpty {
             skillList(groups)
         } else {
@@ -150,7 +140,7 @@ struct LibraryView: View {
 
     // MARK: - skill list
 
-    private func skillList(_ groups: [SkillGroup]) -> some View {
+    private func skillList(_ groups: [LibrarySkillGroup]) -> some View {
         ScrollViewReader { proxy in
             skillListContent(groups)
                 // The Health → Library deep-link must land with the implicated row visible,
@@ -170,7 +160,7 @@ struct LibraryView: View {
         }
     }
 
-    private func skillListContent(_ groups: [SkillGroup]) -> some View {
+    private func skillListContent(_ groups: [LibrarySkillGroup]) -> some View {
         let visible = groups.flatMap(\.skills)
         return Group {
             if state.libraryScope == .all {
@@ -238,52 +228,7 @@ struct LibraryView: View {
 
     // MARK: - grouping
 
-    /// Groups matching skills into sections, dropping sections the filter
-    /// empties so a search never leaves a stranded header behind.
-    private func groups(in report: ScanReport) -> [SkillGroup] {
-        var groups: [SkillGroup] = []
-        let userSkills = report.skills.filter {
-            $0.scope == .user && state.isInLibraryScope($0) && matches($0)
-        }
-        if !userSkills.isEmpty {
-            groups.append(SkillGroup(kind: .user, skills: userSkills))
-        }
-        for root in projectRootsWithSkills(report) {
-            let skills = report.skills.filter {
-                $0.scope == .project && state.projectRoot(of: $0) == root
-                    && state.isInLibraryScope($0) && matches($0)
-            }
-            if !skills.isEmpty {
-                groups.append(SkillGroup(kind: .project(root), skills: skills))
-            }
-        }
-        return groups
-    }
-
-    private func matches(_ skill: Skill) -> Bool {
-        if attentionOnly && !state.needsAttention(skill) { return false }
-        if let ownershipFilter, skill.ownership != ownershipFilter { return false }
-        return filter.isEmpty || skill.name.localizedCaseInsensitiveContains(filter)
-            || skill.packageQualifiedName?.localizedCaseInsensitiveContains(filter) == true
-            || state.skillDescriptions[skill.selfID]?.localizedCaseInsensitiveContains(filter)
-                == true
-            || skill.provenance.github?.repo.localizedCaseInsensitiveContains(filter) == true
-            || skill.provenance.vercel?.source?.localizedCaseInsensitiveContains(filter) == true
-    }
-
-    /// Project roots that own at least one skill in the report, sorted for
-    /// deterministic section order.
-    private func projectRootsWithSkills(_ report: ScanReport) -> [String] {
-        var roots: Set<String> = []
-        for skill in report.skills where skill.scope == .project {
-            if let root = state.projectRoot(of: skill) {
-                roots.insert(root)
-            }
-        }
-        return roots.sorted()
-    }
-
-    private func expansion(of group: SkillGroup) -> Binding<Bool> {
+    private func expansion(of group: LibrarySkillGroup) -> Binding<Bool> {
         Binding(
             get: { !collapsedGroups.contains(group.id) },
             set: { expanded in
@@ -299,13 +244,13 @@ struct LibraryView: View {
 
 extension LibraryView {
     @ViewBuilder
-    private func header(_ group: SkillGroup) -> some View {
+    private func header(_ group: LibrarySkillGroup) -> some View {
         ListSectionHeader(title: groupTitle(group), count: group.skills.count)
             .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
-    private func groupTitle(_ group: SkillGroup) -> some View {
+    private func groupTitle(_ group: LibrarySkillGroup) -> some View {
         switch group.kind {
         case .user:
             AXToken(token: "sukiru.library.section.user")
@@ -348,27 +293,4 @@ extension LibraryView {
 private struct LibraryRow: Identifiable {
     let skill: Skill
     var id: String { skill.selfID }
-}
-
-/// One Library list section: the canonical user store, or one project root.
-private struct SkillGroup: Identifiable {
-    enum Kind: Equatable {
-        case user
-        case project(String)
-    }
-
-    let kind: Kind
-    let skills: [Skill]
-
-    var id: String {
-        switch kind {
-        case .user: "user"
-        case .project(let root): "project:\(root)"
-        }
-    }
-}
-
-extension Skill {
-    /// The AppState skill identity, as an `Identifiable` convenience.
-    var selfID: String { AppState.skillID(self) }
 }

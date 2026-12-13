@@ -4,17 +4,15 @@ extension LineParser {
     // MARK: - key detection
 
     /// Finds the `:` ending a mapping key: a colon followed by a space, tab,
-    /// or end of content, outside of single/double quotes.
+    /// or end of content, after any leading quoted key.
     func keyColonRange(in content: String) -> Range<String.Index>? {
-        var quote = QuoteState()
         var cursor = content.startIndex
+        if let first = content.first, first == "'" || first == "\"" {
+            guard let end = YAMLQuotedScalar.end(in: content, at: cursor) else { return nil }
+            cursor = end
+        }
         while cursor < content.endIndex {
             let char = content[cursor]
-            quote.consume(char, next: peek(content, after: cursor))
-            if quote.quoted {
-                cursor = content.index(after: cursor)
-                continue
-            }
             let isComment =
                 char == "#"
                 && (cursor == content.startIndex
@@ -23,62 +21,14 @@ extension LineParser {
                 return nil
             }
             if char == ":" {
-                let next = content.index(after: cursor)
-                let isEnd = next == content.endIndex
-                let isSpace = !isEnd && (content[next] == " " || content[next] == "\t")
-                if isEnd || isSpace {
+                let next = yamlCharacter(in: content, after: cursor)
+                if next == nil || next == " " || next == "\t" {
                     return cursor..<content.index(after: cursor)
                 }
             }
             cursor = content.index(after: cursor)
         }
         return nil
-    }
-
-    private func peek(_ content: String, after cursor: String.Index) -> Character? {
-        let next = content.index(after: cursor)
-        guard next < content.endIndex else { return nil }
-        return content[next]
-    }
-
-    /// Tracks single/double-quote state while scanning line text.
-    private struct QuoteState {
-        var inSingle = false
-        var inDouble = false
-        var escaped = false
-        var quoted: Bool { inSingle || inDouble }
-
-        mutating func consume(_ char: Character, next: Character?) {
-            if escaped {
-                escaped = false
-                return
-            }
-            if inSingle {
-                if char == "'" {
-                    if next == "'" {
-                        escaped = true
-                    } else {
-                        inSingle = false
-                    }
-                }
-                return
-            }
-            if inDouble {
-                if char == "\\" {
-                    escaped = true
-                    return
-                }
-                if char == "\"" {
-                    inDouble = false
-                }
-                return
-            }
-            if char == "'" {
-                inSingle = true
-            } else if char == "\"" {
-                inDouble = true
-            }
-        }
     }
 
     /// A mapping entry range, or nil for scalars/comments/flow starters.

@@ -23,7 +23,7 @@ extension PluginInventoryReader {
             })
         var catalogFiles: [String: (manifest: String, rank: Int)] = [:]
         while let file = enumerator?.nextObject() as? URL {
-            guard cursorContained(file.path, in: root),
+            guard PathContainment.contains(file.path, in: root),
                 let rank = Self.cursorCatalogFiles.firstIndex(where: {
                     file.path.hasSuffix("/" + $0)
                 })
@@ -89,19 +89,19 @@ extension PluginInventoryReader {
             var listing = PluginCatalogEntry(
                 name: name, source: source, version: entry["version"] as? String)
             listing.summary = entry["description"] as? String
-            listing.author = (entry["author"] as? [String: Any])?["name"] as? String
-            listing.homepage = entry["homepage"] as? String
+            listing.author = CatalogFields.authorObject(entry)
+            listing.homepage = CatalogFields.homepage(entry)
             listing.repository = entry["repository"] as? String
-            listing.license = entry["license"] as? String
-            listing.categories = (entry["category"] as? String).map { [$0] }
+            listing.license = CatalogFields.license(entry)
+            listing.categories = CatalogFields.categoryString(entry)
             listing.keywords =
-                (entry["keywords"] as? [String] ?? [])
-                + (entry["tags"] as? [String] ?? [])
+                (CatalogFields.strings("keywords", in: entry) ?? [])
+                + (CatalogFields.strings("tags", in: entry) ?? [])
             if let logo = entry["logo"] as? String {
                 let path = HostPathResolver.join(root, logo)
                 if logo.hasPrefix("https://") {
                     listing.logo = logo
-                } else if !logo.hasPrefix("/"), cursorContained(path, in: root) {
+                } else if !logo.hasPrefix("/"), PathContainment.contains(path, in: root) {
                     listing.logo = path
                 }
             }

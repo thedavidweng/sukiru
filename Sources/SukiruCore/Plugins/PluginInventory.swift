@@ -97,11 +97,11 @@ struct PluginManifestDetails {
         if address.hasPrefix("https://") {
             logo = address
         } else if let root, !address.contains("://") {
-            let boundary = URL(fileURLWithPath: root).resolvingSymlinksInPath().standardizedFileURL
-            let file = boundary.appendingPathComponent(address).resolvingSymlinksInPath()
-                .standardizedFileURL.path
-            if file.hasPrefix(boundary.path + "/"), FileManager.default.fileExists(atPath: file) {
-                logo = file
+            let boundary = PathContainment.resolved(root)
+            let file = PathContainment.resolved(
+                URL(fileURLWithPath: boundary).appendingPathComponent(address).path)
+            if file != boundary, PathContainment.contains(file, in: boundary) {
+                if FileManager.default.fileExists(atPath: file) { logo = file }
             }
         }
     }

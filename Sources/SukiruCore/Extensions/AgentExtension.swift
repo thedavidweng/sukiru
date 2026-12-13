@@ -121,17 +121,14 @@ public struct AgentExtensionReader: Sendable {
     public func read() -> ExtensionInventory {
         let states = AutoloadStates(self)
         var result: [AgentExtension] = []
-        for (host, directory) in directories() {
+        let locations =
+            directories().map { ($0.0, $0.1, false) }
+            + disabledContainers().map { ($0.0, $0.1, true) }
+        for (host, directory, disabled) in locations {
             for name in entries(directory) {
                 if let item = entry(host, directory: directory, name: name) {
-                    result.append(item.with(enabled: states.enabled(host, name: name)))
-                }
-            }
-        }
-        for (host, container) in disabledContainers() {
-            for name in entries(container) {
-                if let item = entry(host, directory: container, name: name) {
-                    result.append(item.with(enabled: false))
+                    let enabled = disabled ? false : states.enabled(host, name: name)
+                    result.append(item.with(enabled: enabled))
                 }
             }
         }
@@ -170,10 +167,10 @@ public struct AgentExtensionReader: Sendable {
     }
 
     var configHome: String {
-        environment.externalValue(for: "XDG_CONFIG_HOME") ?? environment.home + "/.config"
+        HostPathResolver.xdgConfigBase(environment: environment)
     }
     var openCodeDir: String {
-        environment.externalValue(for: "OPENCODE_CONFIG_DIR") ?? configHome + "/opencode"
+        HostPathResolver.openCodeConfigDirectory(environment: environment)
     }
     var piAgentDir: String { environment.home + "/.pi/agent" }
     var ompAgentDir: String { environment.home + "/.omp/agent" }

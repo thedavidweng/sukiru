@@ -34,7 +34,7 @@ public enum SkillsCLI {
         do {
             return try JSONDecoder().decode(Release.self, from: data).version
         } catch {
-            throw MarketplaceError.malformed(String(describing: error))
+            throw MarketplaceError.malformedDecode(error)
         }
     }
 

@@ -95,7 +95,7 @@ struct HealthFocusBanner: View {
     var body: some View {
         HStack(spacing: 8) {
             AXToken(token: "sukiru.health.focus")
-            Text("Findings for \(focus.skillName)")
+            Text("Problems for \(focus.skillName)")
                 .font(.callout.weight(.medium))
             Text(verbatim: scopeLabel)
                 .font(.caption)

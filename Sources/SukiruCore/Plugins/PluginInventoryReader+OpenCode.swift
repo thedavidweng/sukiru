@@ -4,21 +4,13 @@ extension PluginInventoryReader {
     func readOpenCode(
         roots: [String], scope: Scope, issues: inout [Issue]
     ) -> [PluginInstallation] {
-        let global = openCodeGlobalConfigDirectory()
+        let global = HostPathResolver.openCodeConfigDirectory(environment: environment)
         let custom = environment.externalValue(for: "OPENCODE_CONFIG")
         let inline = environment.externalValue(for: "OPENCODE_CONFIG_CONTENT")
         let scopes = openCodeScopes(
             roots: roots, scope: scope, global: global, custom: custom, inline: inline)
         return scopes.flatMap { readOpenCodeScope($0, issues: &issues) }
             .sorted { $0.id < $1.id }
-    }
-
-    private func openCodeGlobalConfigDirectory() -> String {
-        environment.externalValue(for: "OPENCODE_CONFIG_DIR")
-            ?? HostPathResolver.join(
-                environment.xdgConfigHome
-                    ?? environment.externalValue(for: "XDG_CONFIG_HOME")
-                    ?? HostPathResolver.join(environment.home, ".config"), "opencode")
     }
 
     private func openCodeScopes(
@@ -82,21 +74,22 @@ extension PluginInventoryReader {
     private func openCodeObjects(
         in layer: OpenCodeLayer, issues: inout [Issue]
     ) -> [(String, [String: Any])] {
-        if let path = layer.path {
+        switch layer.source {
+        case .file(let path):
             guard let object = json(path, issues: &issues) else { return [] }
             return [(URL(fileURLWithPath: path).lastPathComponent, object)]
-        }
-        if let text = layer.text {
+        case .inline(let text):
             guard let object = json(text: text, source: "OPENCODE_CONFIG_CONTENT", issues: &issues)
             else { return [] }
             return [("opencode.jsonc", object)]
-        }
-        return layer.files.compactMap { file in
-            guard
-                let object = json(
-                    HostPathResolver.join(layer.directory, file), issues: &issues)
-            else { return nil }
-            return (file, object)
+        case .files(let files):
+            return files.compactMap { file in
+                guard
+                    let object = json(
+                        HostPathResolver.join(layer.directory, file), issues: &issues)
+                else { return nil }
+                return (file, object)
+            }
         }
     }
 
@@ -134,31 +127,29 @@ extension PluginInventoryReader {
         let discovery: [String]
     }
 
+    private enum OpenCodeLayerSource {
+        case files([String])
+        case file(String)
+        case inline(String)
+    }
+
     private struct OpenCodeLayer {
-        let path: String?
-        let text: String?
+        let source: OpenCodeLayerSource
         let directory: String
-        let files: [String]
 
         init(directory: String, files: [String]) {
-            self.path = nil
-            self.text = nil
+            self.source = .files(files)
             self.directory = directory
-            self.files = files
         }
 
         init(path: String) {
-            self.path = path
-            self.text = nil
+            self.source = .file(path)
             self.directory = URL(fileURLWithPath: path).deletingLastPathComponent().path
-            self.files = []
         }
 
         init(text: String, directory: String) {
-            self.path = nil
-            self.text = text
+            self.source = .inline(text)
             self.directory = directory
-            self.files = []
         }
     }
 

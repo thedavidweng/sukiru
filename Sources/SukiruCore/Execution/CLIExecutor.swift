@@ -26,6 +26,28 @@ public enum ExecutionError: Error, Equatable, Sendable {
     }
 }
 
+/// Commands already ran and a record exists, but post-execution capture or
+/// the semantic rescan failed.
+public struct PostExecutionError: Error, LocalizedError {
+    public let record: ExecutionRecord
+    public let recordPath: String
+    public let underlyingError: any Error
+
+    public init(record: ExecutionRecord, underlyingError: any Error) {
+        self.record = record
+        recordPath = HostPathResolver.join(record.recordDirectory, "record.json")
+        self.underlyingError = underlyingError
+    }
+
+    public var message: String {
+        "Commands finished and execution record '\(record.batchID)' was persisted at "
+            + "'\(recordPath)', but post-execution capture/rescan failed: "
+            + String(describing: underlyingError)
+    }
+
+    public var errorDescription: String? { message }
+}
+
 /// The outcome of executing a reviewed batch: the batch with its final
 /// terminal status and snapshot id, plus the full execution record.
 public struct ExecutionResult: Equatable, Sendable {
@@ -163,10 +185,8 @@ public struct CLIExecutor: Sendable {
 
         let batchStart = Date()
         let records = runCommands(
-            batch.commands,
-            bounds: workspaceBounds(batch: batch, report: report),
-            recordDirectory: recordDirectory,
-            onCommandStart: onCommandStart)
+            batch.commands, bounds: workspaceBounds(batch: batch, report: report),
+            recordDirectory: recordDirectory, onCommandStart: onCommandStart)
 
         let pending = try persistRecord(
             batch: batch, snapshotID: manifest.id, started: batchStart,
@@ -174,9 +194,14 @@ public struct CLIExecutor: Sendable {
                 commands: records, diff: BatchDiff(entries: [], summary: []), affected: affected),
             recordDirectory: recordDirectory,
             fileEvidenceFailure: "Post-execution file evidence has not completed.")
-        let record = try completePostExecution(
-            pending: pending, before: beforeFiles, manifest: manifest, report: report,
-            affected: affected)
+        let record: ExecutionRecord
+        do {
+            record = try completePostExecution(
+                pending: pending, before: beforeFiles, manifest: manifest, report: report,
+                affected: affected)
+        } catch let error as PostExecutionError { throw error } catch {
+            throw PostExecutionError(record: pending, underlyingError: error)
+        }
         return executionResult(batch: batch, record: record)
     }
 
@@ -192,9 +217,9 @@ public struct CLIExecutor: Sendable {
             after = try RollbackFiles.capture(roots: before.roots)
             try after.write(to: directory, name: "after.json")
         } catch {
-            _ = try pending.recordPostState(
+            let persisted = try pending.recordPostState(
                 diff: pending.diff, fileEvidenceFailure: String(describing: error))
-            throw error
+            throw PostExecutionError(record: persisted, underlyingError: error)
         }
         let fileDiff = before.diff(to: after)
         _ = try pending.recordPostState(
@@ -205,8 +230,9 @@ public struct CLIExecutor: Sendable {
             genericRoots = try SnapshotStore.genericRoots(snapshotDirectory: directory)
             postReport = try ScanEngine(environment: environment).scan(affected.scanRequest)
         } catch {
-            _ = try pending.recordPostState(diff: fileDiff, scanFailure: String(describing: error))
-            throw error
+            let persisted = try pending.recordPostState(
+                diff: fileDiff, scanFailure: String(describing: error))
+            throw PostExecutionError(record: persisted, underlyingError: error)
         }
         let diff = Differ(environment: environment).diff(
             touchedWorkspaceIDs: Set(affected.workspaceIDs),
@@ -280,9 +306,9 @@ public struct CLIExecutor: Sendable {
     ) throws -> ExecutionRecord {
         let ended = Date()
         let records = outcome.commands
-        let status: BatchStatus =
-            fileEvidenceFailure == nil && scanFailure == nil
-                && records.allSatisfy { $0.status == .succeeded } ? .succeeded : .failed
+        let status = terminalStatus(
+            commands: records, fileEvidenceFailure: fileEvidenceFailure,
+            scanFailure: scanFailure)
         let record = ExecutionRecord(
             batchID: batch.id,
             snapshotID: snapshotID,

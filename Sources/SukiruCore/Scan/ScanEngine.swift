@@ -74,7 +74,7 @@ public struct ScanEngine: Sendable {
         }
         let findings =
             (safeInventoryFindings + resolution.findings + health + leftovers + collisions)
-            .sorted(by: Self.findingOrder)
+            .sorted(by: Finding.deterministicOrder)
         let issues = (inventory.issues + claims.issues + pnpm.issues + permissions.issues).sorted {
             ($0.path, $0.kind, $0.message) < ($1.path, $1.kind, $1.message)
         }
@@ -156,18 +156,5 @@ public struct ScanEngine: Sendable {
             }
         }
         return (claims, issues)
-    }
-
-    /// Deterministic finding order: rule, workspace, skill, then evidence
-    /// content as the final tiebreak.
-    private static func findingOrder(_ lhs: Finding, _ rhs: Finding) -> Bool {
-        let lhsKey = (lhs.ruleID, lhs.workspaceID, lhs.skillName ?? "")
-        let rhsKey = (rhs.ruleID, rhs.workspaceID, rhs.skillName ?? "")
-        if lhsKey != rhsKey {
-            return lhsKey < rhsKey
-        }
-        let lhsEvidence = lhs.evidence.map { $0.kind + "\u{1F}" + $0.detail }
-        let rhsEvidence = rhs.evidence.map { $0.kind + "\u{1F}" + $0.detail }
-        return lhsEvidence.lexicographicallyPrecedes(rhsEvidence)
     }
 }

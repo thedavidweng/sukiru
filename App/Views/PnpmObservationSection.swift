@@ -49,12 +49,3 @@ struct PnpmObservationSection: View {
         }
     }
 }
-
-extension AppState {
-    var visiblePnpmObservations: [PnpmObservation] {
-        guard healthFocus == nil else { return [] }
-        return (report?.pnpmObservations ?? []).filter {
-            healthWorkspaceFilter == nil || healthWorkspaceFilter == "project:" + $0.projectRoot
-        }
-    }
-}

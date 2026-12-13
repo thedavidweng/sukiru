@@ -29,13 +29,22 @@ public struct HostPathResolver: Sendable {
     /// The resolved XDG config base: SUKIRU override, else the real
     /// `XDG_CONFIG_HOME` (never under a home override), else `$HOME/.config`.
     public func xdgConfigBase() -> String {
+        Self.xdgConfigBase(environment: environment)
+    }
+
+    static func xdgConfigBase(environment: SukiruEnvironment) -> String {
         if let override = environment.xdgConfigHome {
             return override
         }
         if let real = environment.externalValue(for: "XDG_CONFIG_HOME") {
             return real
         }
-        return Self.join(environment.home, ".config")
+        return join(environment.home, ".config")
+    }
+
+    static func openCodeConfigDirectory(environment: SukiruEnvironment) -> String {
+        environment.externalValue(for: "OPENCODE_CONFIG_DIR")
+            ?? join(xdgConfigBase(environment: environment), "opencode")
     }
 
     /// The resolved config base directory for a host.

@@ -77,7 +77,7 @@ public struct RepositorySkillLister: Sendable {
         var skills: [RepositorySkill] = []
         var inListing = false
         var pendingName: String?
-        for line in stripANSI(output).components(separatedBy: "\n") {
+        for line in stripANSIEscapes(output).components(separatedBy: "\n") {
             if !inListing {
                 inListing = line.hasSuffix("Available Skills")
                 continue
@@ -128,16 +128,11 @@ public struct RepositorySkillLister: Sendable {
         return nil
     }
 
-    private static func stripANSI(_ text: String) -> String {
-        text.replacingOccurrences(
-            of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
-    }
-
     /// What the CLI said went wrong. gh reports on stderr. The skills CLI
     /// reports on stdout (stderr holds only npm notices): a `■  <failure>`
     /// line, then the reason in the gutter below it.
     static func diagnostic(_ outcome: ProcessOutcome, installer: InstallerChoice) -> String {
-        var lines = stripANSI(installer == .github ? outcome.stderr : outcome.stdout)
+        var lines = stripANSIEscapes(installer == .github ? outcome.stderr : outcome.stdout)
             .components(separatedBy: "\n")
         let failure = installer == .vercel ? lines.firstIndex { $0.hasPrefix("■") } : nil
         if let failure {

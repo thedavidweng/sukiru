@@ -140,7 +140,3 @@ struct PluginContextMenu: View {
         NSPasteboard.general.setString(text, forType: .string)
     }
 }
-
-extension AppState {
-    var pluginActionsBusy: Bool { batchMutationInFlight || pluginManagement.planning }
-}

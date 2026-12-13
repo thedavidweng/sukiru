@@ -147,11 +147,11 @@ private struct InstallersSettingsPane: View {
                 // the background probes run, then settle.
                 InstallerRow(
                     tool: .github, title: "GitHub CLI", token: "sukiru.settings.capability.gh",
-                    status: state.capabilities.map { githubStatus($0.github) })
+                    status: state.capabilities.map { state.githubStatus($0.github) })
                 InstallerRow(
                     tool: .node, title: "Node.js", token: "sukiru.settings.capability.node",
-                    status: state.capabilities.map { nodeStatus($0.npx) })
-                SkillsCLIRow(status: state.capabilities.map { skillsStatus($0.npx) })
+                    status: state.capabilities.map { state.nodeStatus($0.npx) })
+                SkillsCLIRow(status: state.capabilities.map { state.skillsStatus($0.npx) })
             } header: {
                 Text("Command-Line Tools")
             } footer: {
@@ -221,47 +221,5 @@ private struct InstallersSettingsPane: View {
 
     private var neitherCLI: Bool {
         state.capabilities.map { !$0.github.available && !$0.npx.canRunSkills } ?? false
-    }
-
-    private func githubStatus(_ github: CapabilityReport.GitHubCapability) -> InstallerStatus {
-        if github.available {
-            return .ready(String(localized: "capability.available \(github.version ?? "?")"))
-        }
-        let reason: String
-        switch github.reason {
-        case .absent: reason = String(localized: "capability.reason.absent")
-        case .tooOld: reason = String(localized: "capability.reason.tooOld")
-        case .probeFailed: reason = String(localized: "capability.reason.probeFailed")
-        case nil: reason = ""
-        }
-        // A present-but-too-old gh shows BOTH the detected version and the
-        // unsupported state; absence shows the bare reason.
-        if let version = github.version {
-            return .outdated(String(localized: "capability.unavailableAt \(version) \(reason)"))
-        }
-        let summary = String(localized: "capability.unavailable \(reason)")
-        return github.present ? .outdated(summary) : .missing(summary)
-    }
-
-    private func nodeStatus(_ npx: CapabilityReport.NpxCapability) -> InstallerStatus {
-        guard npx.reason == .absent else {
-            return .ready(String(localized: "capability.installed"))
-        }
-        let reason = String(localized: "capability.reason.absent")
-        return .missing(String(localized: "capability.unavailable \(reason)"))
-    }
-
-    private func skillsStatus(_ npx: CapabilityReport.NpxCapability) -> InstallerStatus {
-        guard npx.canRunSkills else {
-            let reason = String(localized: "capability.reason.needsNode")
-            return .missing(String(localized: "capability.unavailable \(reason)"))
-        }
-        guard npx.resolvable, let installed = npx.skillsVersion else {
-            return .ready(String(localized: "capability.downloadsOnFirstUse"))
-        }
-        if let latest = state.skillsLatestVersion, SkillsCLI.isUpdate(latest, over: installed) {
-            return .outdated(String(localized: "capability.updateAvailable \(installed) \(latest)"))
-        }
-        return .ready(String(localized: "capability.available \(installed)"))
     }
 }

@@ -113,7 +113,7 @@ public struct FrontmatterParser: Sendable {
 
     /// Upstream `split_frontmatter` (protocol.rs:93–107): strict start
     /// delimiter, first `\n---` closes. Operates on BYTES like the original —
-    /// a Swift `String` would count `\r\n` as one `Character`, and `range(of:)`
+    /// a Swift `String` would count `\r\n` as one `Character`, and `String.range(of:)`
     /// is grapheme-aware. Returns the frontmatter text only; the body is not
     /// needed by the read engine.
     static func splitFrontmatter(_ bytes: Data) -> String? {
@@ -132,29 +132,12 @@ public struct FrontmatterParser: Sendable {
         // contains `\n---` at index+1, so a separate CRLF arm would be
         // unreachable. The returned slice keeps each line's trailing `\r`,
         // exactly as upstream's byte search does.
-        let newlineClose = Self.firstIndex(of: [lineFeed, dash, dash, dash], in: remainder)
+        let newlineClose = remainder.range(of: Data([lineFeed, dash, dash, dash]))?.lowerBound
         guard let end = newlineClose else {
             return nil
         }
         // The slice is valid UTF-8 (the whole file was validated above).
         return String(bytes: remainder[..<end], encoding: .utf8) ?? ""
-    }
-
-    /// First index of a byte pattern in a byte slice, or nil.
-    private static func firstIndex(
-        of pattern: [UInt8],
-        in haystack: Data.SubSequence
-    ) -> Data.SubSequence.Index? {
-        guard !pattern.isEmpty, haystack.count >= pattern.count else { return nil }
-        var index = haystack.startIndex
-        let lastStart = haystack.index(haystack.endIndex, offsetBy: 1 - pattern.count)
-        while index <= lastStart {
-            if haystack[index...].starts(with: pattern) {
-                return index
-            }
-            index = haystack.index(after: index)
-        }
-        return nil
     }
 
     /// Upstream `string_field`: the value must be a YAML string scalar

@@ -14,18 +14,31 @@ final class DerivedStateCache {
     var hostEntries: HostEntryCache?
     var linkTargets: (reportRevision: Int, targets: [String: [HostLinkTarget]])?
     var findings: FindingIndex?
+
+    func resetForReportChange() {
+        health = nil
+        skills = nil
+        skillsByID = nil
+        markdownURLs = nil
+        agents = nil
+        hostEntries = nil
+        linkTargets = nil
+        findings = nil
+    }
 }
 
 /// Agents per skill ID, and hosts per skills root keyed by project root ("" for user scope).
 struct HostEntryCache {
     let reportRevision: Int
-    var entries: [String: [LibraryHostsSection.HostEntry]] = [:]
+    let projectRoots: [String]
+    var entries: [String: [SkillHostEntry]] = [:]
     var roots: [String: [String: [HostSpec]]] = [:]
 }
 
 /// Report finding indices per skill name, and whether each skill needs attention.
 struct FindingIndex {
     let reportRevision: Int
+    let projectRoots: [String]
     let byName: [String: [Int]]
     var attention: [String: Bool] = [:]
 }

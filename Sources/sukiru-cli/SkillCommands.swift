@@ -39,19 +39,9 @@ struct SkillUpdate {
         if !all && selected.count != 1 {
             throw CLIError("Select exactly one Skill with --scope/--root/--host")
         }
-        var requests: [LifecycleRequest] = []
-        for skill in selected {
-            let blocker = CommandBatchBuilder.lifecycleBlocker(
-                skill: skill, action: .update, capabilities: nil, report: report)
-            if let blocker {
-                if !all { throw CLIError(blocker.refusal(.update, skill: skill)) }
-                emitError(blocker.refusal(.update, skill: skill))
-            } else {
-                requests.append(LifecycleRequest(skill: skill, action: .update))
-            }
-        }
         let built = CommandBatchBuilder().buildApplicable(
-            report: report, decisions: [], lifecycle: requests)
+            report: report, decisions: [],
+            lifecycle: selected.map { LifecycleRequest(skill: $0, action: .update) })
         if !all && !built.skipped.isEmpty { throw CLIError(built.skipped.joined(separator: "\n")) }
         for skipped in built.skipped { emitError(skipped) }
         try mutation.apply(built.batch, report: report, environment: environment, output: output)

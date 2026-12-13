@@ -36,21 +36,36 @@ enum PluginTOMLReader {
     /// nil for any other table, including nested subtables such as
     /// `[plugins."x".options]`, whose fields are not plugin facts.
     private static func tableName(_ line: String) throws -> String? {
-        guard !line.hasPrefix("[[") else { return nil }
         let header = line.dropFirst().trimmingCharacters(in: .whitespaces)
         for prefix in ["plugins", "marketplaces"] where header.hasPrefix(prefix + ".") {
-            let rest = header.dropFirst(prefix.count + 1).trimmingCharacters(in: .whitespaces)
+            guard let keys = try tableKeys(line), keys.count == 2, keys[0] == prefix else {
+                return nil
+            }
+            return prefix + "." + keys[1]
+        }
+        return nil
+    }
+
+    /// The dotted segments of a TOML table header; nil for an array-of-tables header.
+    static func tableKeys(_ line: String) throws -> [String]? {
+        guard !line.hasPrefix("[[") else { return nil }
+        var rest = line.dropFirst().trimmingCharacters(in: .whitespaces)
+        var keys: [String] = []
+        while true {
             guard let (key, remainder) = leadingKey(rest) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
-            if remainder.hasPrefix(".") { return nil }
+            keys.append(key)
+            if remainder.hasPrefix(".") {
+                rest = remainder.dropFirst().trimmingCharacters(in: .whitespaces)
+                continue
+            }
             let trailer = remainder.dropFirst().trimmingCharacters(in: .whitespaces)
             guard remainder.hasPrefix("]"), trailer.isEmpty || trailer.hasPrefix("#") else {
                 throw CocoaError(.fileReadCorruptFile)
             }
-            return prefix + "." + key
+            return keys
         }
-        return nil
     }
 
     private static func field(_ line: String) throws -> (String, String)? {

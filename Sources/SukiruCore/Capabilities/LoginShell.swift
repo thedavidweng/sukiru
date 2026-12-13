@@ -49,6 +49,7 @@ public enum LoginShell {
         if done.wait(timeout: .now() + timeout) == .timedOut {
             // Interactive shells ignore SIGTERM.
             kill(process.processIdentifier, SIGKILL)
+            process.waitUntilExit()
             return nil
         }
         guard process.terminationStatus == 0,

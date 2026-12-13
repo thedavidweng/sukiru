@@ -64,7 +64,7 @@ extension PluginInventoryReader {
             for name in children.sorted() where !name.hasPrefix(".") {
                 let child =
                     directory.boolValue ? HostPathResolver.join(component, name) : component
-                guard cursorContained(child, in: path) else { continue }
+                guard PathContainment.contains(child, in: path) else { continue }
                 if let entry = cursorDocument(kind: kind, name: name, path: child, root: path) {
                     result.append(entry)
                 }
@@ -78,7 +78,8 @@ extension PluginInventoryReader {
     ) -> PluginComponent? {
         if kind == "skills" {
             let skill = HostPathResolver.join(child, "SKILL.md")
-            guard cursorContained(skill, in: path), FileManager.default.fileExists(atPath: skill)
+            guard PathContainment.contains(skill, in: path),
+                FileManager.default.fileExists(atPath: skill)
             else { return nil }
         } else {
             let extensions =
@@ -139,6 +140,6 @@ extension PluginInventoryReader {
         }
         let path = URL(fileURLWithPath: root).appendingPathComponent(relative).standardizedFileURL
             .path
-        return cursorContained(path, in: root) ? path : nil
+        return PathContainment.contains(path, in: root) ? path : nil
     }
 }

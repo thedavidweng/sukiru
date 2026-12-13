@@ -1,6 +1,18 @@
 import AppKit
 import SukiruCore
 
+enum LibrarySheet: Identifiable {
+    case orphanSource(Skill)
+    case pin(Skill)
+
+    var id: String {
+        switch self {
+        case .orphanSource(let skill): "orphan-\(skill.selfID)"
+        case .pin(let skill): "pin-\(skill.selfID)"
+        }
+    }
+}
+
 @MainActor
 extension AppState {
     /// Stable identity for a skill row: scope + name + first placement path
@@ -95,12 +107,16 @@ extension AppState {
     }
 
     private var findingIndex: FindingIndex {
-        if let cached = derived.findings, cached.reportRevision == reportRevision { return cached }
+        let cacheIsCurrent =
+            derived.findings?.reportRevision == reportRevision
+            && derived.findings?.projectRoots == projectRoots
+        if let cached = derived.findings, cacheIsCurrent { return cached }
         var byName: [String: [Int]] = [:]
         for (index, finding) in (report?.findings ?? []).enumerated() {
             if let name = finding.skillName { byName[name, default: []].append(index) }
         }
-        let index = FindingIndex(reportRevision: reportRevision, byName: byName)
+        let index = FindingIndex(
+            reportRevision: reportRevision, projectRoots: projectRoots, byName: byName)
         derived.findings = index
         return index
     }
@@ -177,5 +193,172 @@ extension AppState {
             )
         }
         return derived.skillsByID?.skills[id]
+    }
+}
+
+/// One agent that can read a scanned skills workspace.
+struct SkillHostEntry: Equatable {
+    let workspaceID: String
+    let hostID: String
+    let displayName: String
+    let installed: Bool
+}
+
+extension Skill {
+    /// The AppState skill identity, as an `Identifiable` convenience.
+    var selfID: String { AppState.skillID(self) }
+}
+
+/// One Library list section: the canonical user store, or one project root.
+struct LibrarySkillGroup: Identifiable {
+    enum Kind: Equatable {
+        case user
+        case project(String)
+    }
+
+    let kind: Kind
+    let skills: [Skill]
+
+    var id: String {
+        switch kind {
+        case .user: "user"
+        case .project(let root): "project:\(root)"
+        }
+    }
+}
+
+extension AppState {
+    /// Groups matching skills into sections, dropping sections the filter empties.
+    func libraryGroups(
+        in report: ScanReport, attentionOnly: Bool, ownershipFilter: Ownership?, filter: String
+    ) -> [LibrarySkillGroup] {
+        var groups: [LibrarySkillGroup] = []
+        let userSkills = report.skills.filter {
+            $0.scope == .user && isInLibraryScope($0)
+                && libraryMatches(
+                    $0, attentionOnly: attentionOnly, ownershipFilter: ownershipFilter,
+                    filter: filter)
+        }
+        if !userSkills.isEmpty {
+            groups.append(LibrarySkillGroup(kind: .user, skills: userSkills))
+        }
+        for root in projectRootsWithSkills(report) {
+            let skills = report.skills.filter {
+                $0.scope == .project && projectRoot(of: $0) == root && isInLibraryScope($0)
+                    && libraryMatches(
+                        $0, attentionOnly: attentionOnly, ownershipFilter: ownershipFilter,
+                        filter: filter)
+            }
+            if !skills.isEmpty {
+                groups.append(LibrarySkillGroup(kind: .project(root), skills: skills))
+            }
+        }
+        return groups
+    }
+
+    private func libraryMatches(
+        _ skill: Skill, attentionOnly: Bool, ownershipFilter: Ownership?, filter: String
+    ) -> Bool {
+        if attentionOnly && !needsAttention(skill) { return false }
+        if let ownershipFilter, skill.ownership != ownershipFilter { return false }
+        return filter.isEmpty || skill.name.localizedCaseInsensitiveContains(filter)
+            || skill.packageQualifiedName?.localizedCaseInsensitiveContains(filter) == true
+            || skillDescriptions[skill.selfID]?.localizedCaseInsensitiveContains(filter) == true
+            || skill.provenance.github?.repo.localizedCaseInsensitiveContains(filter) == true
+            || skill.provenance.vercel?.source?.localizedCaseInsensitiveContains(filter) == true
+    }
+
+    /// Project roots that own at least one skill in the report, sorted for section order.
+    private func projectRootsWithSkills(_ report: ScanReport) -> [String] {
+        Set(
+            report.skills.compactMap { skill in
+                skill.scope == .project ? projectRoot(of: skill) : nil
+            }
+        ).sorted()
+    }
+}
+
+extension AppState {
+    /// Every agent whose configured skills root holds one of the skill's
+    /// placements. A shared root may serve several agents even though the
+    /// scan reports only one workspace for that physical directory. Resolved
+    /// once per report: list rows ask on every render.
+    func hostEntries(for skill: Skill) -> [SkillHostEntry] {
+        let cacheIsCurrent =
+            derived.hostEntries?.reportRevision == reportRevision
+            && derived.hostEntries?.projectRoots == projectRoots
+        if !cacheIsCurrent {
+            derived.hostEntries = HostEntryCache(
+                reportRevision: reportRevision, projectRoots: projectRoots)
+        }
+        let id = Self.skillID(skill)
+        if let cached = derived.hostEntries?.entries[id] { return cached }
+        guard let report else { return [] }
+        let scopeRoot = skill.scope == .user ? nil : projectRoot(of: skill)
+        let hostsByRoot = hostsByRoot(projectRoot: scopeRoot)
+        var entries: [SkillHostEntry] = []
+        if skill.scope == .user || scopeRoot != nil {
+            for placement in skill.placements where !placement.internal {
+                for workspace in report.workspaces {
+                    let prefix =
+                        workspace.root.hasSuffix("/") ? workspace.root : workspace.root + "/"
+                    guard placement.path == workspace.root || placement.path.hasPrefix(prefix)
+                    else { continue }
+                    for host in hostsByRoot[workspace.root] ?? [] {
+                        let entry = SkillHostEntry(
+                            workspaceID: "\(workspace.id)#\(host.id)", hostID: host.id,
+                            displayName: host.displayName, installed: workspace.installed)
+                        if !entries.contains(entry) { entries.append(entry) }
+                    }
+                }
+            }
+        }
+        entries.sort {
+            $0.displayName == $1.displayName
+                ? $0.workspaceID < $1.workspaceID
+                : $0.displayName < $1.displayName
+        }
+        derived.hostEntries?.entries[id] = entries
+        return entries
+    }
+
+    /// Hosts by each skills root they read in user scope (nil) or one project.
+    private func hostsByRoot(projectRoot: String?) -> [String: [HostSpec]] {
+        let key = projectRoot ?? ""
+        if let cached = derived.hostEntries?.roots[key] { return cached }
+        let resolver = HostPathResolver(
+            environment: environment, fileSystem: DefaultFileSystemProbe())
+        var table: [String: [HostSpec]] = [:]
+        for host in HostTable.hosts {
+            let roots =
+                if let projectRoot {
+                    [resolver.projectSkillsRoot(for: host, projectRoot: projectRoot)]
+                        + resolver.legacyProjectSkillsRoots(for: host, projectRoot: projectRoot)
+                } else {
+                    [resolver.globalSkillsRoot(for: host)]
+                        + resolver.legacyGlobalSkillsRoots(for: host)
+                }
+            for root in Set(roots) { table[root, default: []].append(host) }
+        }
+        derived.hostEntries?.roots[key] = table
+        return table
+    }
+}
+
+extension AppState {
+    func rowModel(for skill: Skill) -> SkillRow.Model {
+        let package = skill.provenance.pnpm?.first
+        return SkillRow.Model(
+            name: skill.name,
+            token: AXTokens.skill(skill.packageQualifiedName ?? skill.name),
+            packageName: package?.packageName,
+            packageHelp: skill.packageQualifiedName,
+            hosts: hostEntries(for: skill).filter(\.installed),
+            needsAttention: needsAttention(skill),
+            summary: skillDescriptions[skill.selfID] ?? "",
+            updateAvailable: githubUpdate(for: skill) != nil,
+            ambiguous: skill.ambiguous,
+            isInternal: skill.placements.contains(where: \.internal),
+            ownership: skill.ownership)
     }
 }

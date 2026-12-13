@@ -150,12 +150,9 @@ struct SkillDetailForm: View {
             HStack {
                 Spacer()
                 if let item = state.orphanFinding(for: skill).flatMap(state.cartItem(for:)) {
-                    Button {
+                    QueuedChangeButton(title: item.title) {
                         state.removeFromCart(item)
-                    } label: {
-                        Label(item.title, systemImage: "checkmark.circle.fill")
                     }
-                    .help("Queued in Pending Changes. Click to remove it.")
                 } else {
                     Button("Queue Deletion", role: .destructive) {
                         state.deleteOrphan(skill)
@@ -199,14 +196,11 @@ struct SkillDetailForm: View {
                     }
                     Spacer()
                     if let item = state.cartItem(for: entry.finding) {
-                        Button {
+                        QueuedChangeButton(
+                            title: item.title, small: true, disabled: state.batchMutationInFlight
+                        ) {
                             state.removeFromCart(item)
-                        } label: {
-                            Label(item.title, systemImage: "checkmark.circle.fill")
                         }
-                        .controlSize(.small)
-                        .disabled(state.batchMutationInFlight)
-                        .help("Queued in Pending Changes. Click to remove it.")
                     } else if let fix = state.oneClickFix(for: entry.finding) {
                         Button {
                             state.queue(fix, for: entry.finding)
@@ -223,7 +217,7 @@ struct SkillDetailForm: View {
                 showInHealthButton
             }
         } header: {
-            TokenSectionHeader(token: nil, title: "Findings", count: findings.count)
+            TokenSectionHeader(token: nil, title: "Problems", count: findings.count)
         }
     }
 

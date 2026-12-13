@@ -191,15 +191,12 @@ extension PluginInventoryReader {
         listing.displayName = interface?["displayName"] as? String
         listing.summary =
             interface?["shortDescription"] as? String ?? entry["description"] as? String
-        listing.author =
-            (entry["author"] as? [String: Any])?["name"] as? String
-            ?? entry["author"] as? String ?? interface?["developerName"] as? String
-        listing.homepage = entry["homepage"] as? String ?? interface?["websiteURL"] as? String
+        listing.author = CatalogFields.authorObjectOrString(entry, interface: interface)
+        listing.homepage = CatalogFields.homepage(entry, interface: interface)
         listing.repository = entry["repository"] as? String
-        listing.license = entry["license"] as? String
-        listing.categories =
-            (entry["category"] as? String).map { [$0] } ?? entry["category"] as? [String]
-        listing.keywords = entry["keywords"] as? [String] ?? entry["tags"] as? [String]
+        listing.license = CatalogFields.license(entry)
+        listing.categories = CatalogFields.categoryStringOrArray(entry)
+        listing.keywords = CatalogFields.keywords(in: entry, alternate: "tags")
         listing.suggestedPrompts = interface?["defaultPrompts"] as? [String]
         listing.logo = (interface?["logo"] as? String).flatMap { logo in
             guard let url = URL(string: logo), url.scheme == "https", url.host != nil else {

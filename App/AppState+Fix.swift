@@ -61,14 +61,8 @@ extension AppState {
     /// Library: switch every placement of a skill to links or copies.
     func switchMode(of skill: Skill, to mode: PlacementMode) {
         guard let report else { return }
-        do {
-            let batch = try CommandBatchBuilder().buildModeSwitch(
-                skill: skill, to: mode, report: report)
-            propose(batch, skipped: [])
-        } catch let error as BatchBuildError {
-            propose(nil, skipped: error.problems)
-        } catch {
-            propose(nil, skipped: [UserFacingError.message(for: error)])
+        proposeBatch {
+            try CommandBatchBuilder().buildModeSwitch(skill: skill, to: mode, report: report)
         }
     }
 
@@ -90,14 +84,8 @@ extension AppState {
     /// Library: deploy one global skill into a chosen installed agent by
     /// linking the shared copy into the agent's global skills folder.
     func linkSkill(_ skill: Skill, into host: String) {
-        do {
-            propose(
-                try HostLinkPlanner(environment: environment).batch(skill: skill, host: host),
-                skipped: [])
-        } catch let error as BatchBuildError {
-            propose(nil, skipped: error.problems)
-        } catch {
-            propose(nil, skipped: [UserFacingError.message(for: error)])
+        proposeBatch {
+            try HostLinkPlanner(environment: environment).batch(skill: skill, host: host)
         }
     }
 
@@ -118,8 +106,18 @@ extension AppState {
         let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, canAdoptFromSource, let finding = orphanFinding(for: skill)
         else { return }
-        sourceSheetSkill = nil
+        librarySheet = nil
         queue(.adopt, choice: .adoptVercel(source: trimmed), for: finding)
+    }
+
+    private func proposeBatch(_ build: () throws -> CommandBatch?) {
+        do {
+            propose(try build(), skipped: [])
+        } catch let error as BatchBuildError {
+            propose(nil, skipped: error.problems)
+        } catch {
+            propose(nil, skipped: [UserFacingError.message(for: error)])
+        }
     }
 
     /// Opens the batch confirmation for a freshly built batch (or for the
@@ -128,7 +126,7 @@ extension AppState {
         effectsApprovedBatchID = nil
         pendingBatch = batch
         fixSkipped = skipped
-        repairDraft = nil
+        repairInteraction = .none
         repairError = nil
         repairBlockNotice = nil
         lastExecutionRecord = nil

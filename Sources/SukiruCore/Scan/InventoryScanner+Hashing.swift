@@ -52,7 +52,7 @@ extension InventoryScanner {
             hashesByKey[key] = results.result(at: index)
         }
         for item in pending {
-            var result = hashesByKey[item.key]
+            guard var result = hashesByKey[item.key] else { continue }
             if case .failure = result, representatives[item.key] != item.path {
                 result = hasher.computedHash(ofSkillAtPath: item.path)
             }
@@ -62,8 +62,6 @@ extension InventoryScanner {
                     .withContentHash(hash)
             case .failure(let issue):
                 outcome.issues.append(issue)
-            case nil:
-                break
             }
         }
     }

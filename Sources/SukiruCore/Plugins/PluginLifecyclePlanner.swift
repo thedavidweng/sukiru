@@ -16,22 +16,13 @@ public struct PluginLifecyclePlanner: Sendable {
         if host == .droid { return try droidCapabilities(probe: probe, version: version) }
         if host == .hermes { return try hermesCapabilities(probe: probe, version: version) }
         try probe.help(host: host, arguments: ["plugin"], requiredFlags: [])
-        var native: [String] = []
-        var limits: [String: String] = [:]
         let noInventory = PluginInventory(installations: [], marketplaces: [], issues: [])
-        for action in PluginLifecycleRequest.actions where action != "disable-local" {
-            let request = PluginLifecycleRequest(
-                host: host, action: action,
-                target: action == "list" ? "*" : "plugin@configured-marketplace",
-                scope: "user", scopeRoot: environment.home)
-            if let limit = limitation(request, version: version, inventory: noInventory) {
-                limits[action] = limit
-            } else {
-                native.append(action)
-            }
-        }
-        return PluginLifecycleCapabilities(
-            host: host, version: version, nativeCandidates: native, limits: limits)
+        return probedCapabilities(
+            host: host, version: version,
+            plan: LifecycleProbePlan(
+                actions: PluginLifecycleRequest.actions,
+                target: { $0 == "list" ? "*" : "plugin@configured-marketplace" }, probe: nil),
+            limitation: { limitation($0, version: version, inventory: noInventory) })
     }
 
     public func plan(

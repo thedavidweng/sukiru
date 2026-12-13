@@ -23,8 +23,9 @@ enum TOMLServerTables {
             }
             current = nil
         }
-        for (index, raw) in lines.enumerated() {
-            let line = raw.trimmingCharacters(in: .whitespaces)
+        let starts = CodexPluginLayout.statementStarts(lines)
+        for (index, end) in zip(starts, starts.dropFirst() + [lines.count]) {
+            let line = lines[index].trimmingCharacters(in: .whitespacesAndNewlines)
             if line.hasPrefix("[") {
                 let keys = try headerKeys(line)
                 if keys.count > 2, keys[0] == "mcp_servers", keys[1] == current?.name {
@@ -40,7 +41,11 @@ enum TOMLServerTables {
                     current = Table(name: keys[1], header: index, end: lines.count)
                 }
             } else if current != nil, !inSubtable, let (key, value) = field(line) {
-                current?.fields[key] = (index, value)
+                let rest = lines[(index + 1)..<end].map {
+                    HookTOMLDocument.withoutComment($0).trimmingCharacters(
+                        in: .whitespacesAndNewlines)
+                }
+                current?.fields[key] = (index, ([value] + rest).joined(separator: " "))
             }
         }
         close(at: lines.count)
@@ -62,7 +67,27 @@ enum TOMLServerTables {
                 else { continue }
                 server[key] = .string(decoded)
             }
+            if let raw = table.fields["args"]?.value {
+                server["args"] = .array(argumentPrefix(raw))
+            }
             result[table.name] = .object(server)
+        }
+        return result
+    }
+
+    /// Preserve literal arguments before unsupported syntax. A non-string sentinel
+    /// prevents the doctor from treating a partial parse as a complete command.
+    private static func argumentPrefix(_ value: String) -> [JSONValue] {
+        guard value.first == "[" else { return [.null] }
+        var rest = value.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
+        var result: [JSONValue] = []
+        while rest != "]" {
+            guard let (argument, tail) = PluginTOMLReader.quoted(rest),
+                tail == "]" || tail.first == ","
+            else { return result + [.null] }
+            result.append(.string(argument))
+            if tail == "]" { return result }
+            rest = tail.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return result
     }
@@ -97,9 +122,14 @@ enum TOMLServerTables {
         if end == lines.count {
             // The last table: keep the final newline and drop the blank lines that separated it.
             end = lines.last == "" ? end - 1 : end
-            while start > 0, lines[start - 1].trimmingCharacters(in: .whitespaces).isEmpty {
+            while start > 0, lines[start - 1].allSatisfy(\.isWhitespace) {
                 start -= 1
             }
+        }
+        // Splitting on LF leaves the CR on the preceding line. Remove both halves
+        // when that separator becomes EOF in a file with no final newline.
+        if end == lines.count, start > 0, lines[start - 1].hasSuffix("\r") {
+            lines[start - 1].removeLast()
         }
         lines.removeSubrange(start..<end)
         var expected = servers(text)
@@ -118,23 +148,10 @@ enum TOMLServerTables {
     }
 
     private static func headerKeys(_ line: String) throws -> [String] {
-        guard !line.hasPrefix("[[") else { return [] }
-        var rest = line.dropFirst().trimmingCharacters(in: .whitespaces)
-        var keys: [String] = []
-        while true {
-            guard let (key, remainder) = PluginTOMLReader.leadingKey(rest) else {
-                throw HookError("Unreadable TOML table header: " + line)
-            }
-            keys.append(key)
-            if remainder.hasPrefix(".") {
-                rest = remainder.dropFirst().trimmingCharacters(in: .whitespaces)
-                continue
-            }
-            let trailer = remainder.dropFirst().trimmingCharacters(in: .whitespaces)
-            guard remainder.hasPrefix("]"), trailer.isEmpty || trailer.hasPrefix("#") else {
-                throw HookError("Unreadable TOML table header: " + line)
-            }
-            return keys
+        do {
+            return try PluginTOMLReader.tableKeys(line) ?? []
+        } catch {
+            throw HookError("Unreadable TOML table header: " + line)
         }
     }
 

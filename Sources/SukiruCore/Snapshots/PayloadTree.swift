@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Full-fidelity recursive directory copies and deterministic digests for
@@ -44,8 +43,7 @@ enum PayloadTree {
     /// is the file's SHA-256 hex or the symlink's verbatim target.
     static func digest(root: String) throws -> String {
         let lines = try manifestLines(root: root)
-        let digest = SHA256.hash(data: Data(lines.joined(separator: "\n").utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        return SnapshotStore.sha256Hex(Data(lines.joined(separator: "\n").utf8))
     }
 
     /// The digest's underlying lines, in deterministic order (children are
@@ -75,8 +73,7 @@ enum PayloadTree {
             lines.append("\(relative)\tsymlink\t\(target)")
         case .typeRegular:
             let data = try Data(contentsOf: URL(fileURLWithPath: path))
-            let hex = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            lines.append("\(relative)\tfile\t\(hex)")
+            lines.append("\(relative)\tfile\t\(SnapshotStore.sha256Hex(data))")
         default:
             lines.append("\(relative)\tother")
         }

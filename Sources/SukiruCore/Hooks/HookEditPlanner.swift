@@ -68,7 +68,6 @@ private struct SourceChange {
 /// order (in-place edits, appended groups, toggles, removals, then `disableAllHooks`) so that a
 /// saved plan replays to the same bytes during execution preflight.
 extension HookCleanupPlanner {
-    static let editActions: Set<String> = ["add", "edit", "set-disable-all", "set-hook-enabled"]
     static let editRuleID = "hook-edit"
     private static let updatePrefix = "Update hooks in "
 
@@ -108,7 +107,7 @@ extension HookCleanupPlanner {
     }
 
     func sourceCommands(
-        removals: [AgentHook], edits: [HookCleanupRequest], inventory: HookInventory
+        removals: [AgentHook], edits: [HookRequest], inventory: HookInventory
     ) throws -> [BatchCommand] {
         var changes: [String: SourceChange] = [:]
         for hook in removals {
@@ -130,26 +129,29 @@ extension HookCleanupPlanner {
         }
     }
 
-    func editReference(_ request: HookCleanupRequest, inventory: HookInventory) -> FindingRef {
+    func editReference(_ request: HookRequest, inventory: HookInventory) -> FindingRef {
+        let wire = request.wire
         let root =
-            inventory.hooks.first { $0.id == request.hookID }?.source.scopeRoot
-            ?? request.scopeRoot ?? editRoot(forPath: request.path) ?? environment.home
+            inventory.hooks.first { $0.id == wire.hookID }?.source.scopeRoot
+            ?? wire.scopeRoot ?? editRoot(forPath: wire.path) ?? environment.home
         return FindingRef(
-            findingID: Self.reference(for: request), ruleID: Self.editRuleID, skillName: nil,
+            findingID: Self.reference(for: wire), ruleID: Self.editRuleID, skillName: nil,
             workspaceID: root == environment.home ? "user" : "project:" + root)
     }
 
     private func stage(
-        _ request: HookCleanupRequest, inventory: HookInventory, touched: inout Set<String>,
+        _ request: HookRequest, inventory: HookInventory, touched: inout Set<String>,
         into changes: inout [String: SourceChange]
     ) throws {
-        switch request.action {
-        case "add":
-            let host = try editableHost(request.host)
-            let path = try addPath(host: host, scope: request.scope, root: request.scopeRoot)
-            let event = try validatedEvent(request.event, host: host)
-            let handler = try validatedHandler(request.handler, host: host)
-            let matcher = normalized(request.matcher)
+        switch request.operation {
+        case .add(
+            let requestedHost, let scope, let scopeRoot, let requestedEvent,
+            let requestedMatcher, let requestedHandler):
+            let host = try editableHost(requestedHost)
+            let path = try addPath(host: host, scope: scope, root: scopeRoot)
+            let event = try validatedEvent(requestedEvent, host: host)
+            let handler = try validatedHandler(requestedHandler, host: host)
+            let matcher = normalized(requestedMatcher)
             var change =
                 try changes[path] ?? newChange(path: path, host: host, inventory: inventory)
             change.appends.append((event.name, group(matcher: matcher, handler: rendered(handler))))
@@ -158,10 +160,10 @@ extension HookCleanupPlanner {
                     + handler.command)
             change.warnings += event.warning.map { [$0] } ?? []
             changes[path] = change
-        case "edit":
-            try stageEdit(request, inventory: inventory, touched: &touched, into: &changes)
-        case "set-disable-all":
-            guard let path = request.path, let flag = request.disableAllHooks,
+        case .edit(let edit):
+            try stageEdit(edit, inventory: inventory, touched: &touched, into: &changes)
+        case .setDisableAll(let requestedPath, let requestedFlag):
+            guard let path = requestedPath, let flag = requestedFlag,
                 let host = disableAllHost(forPath: path)
             else {
                 throw HookError(
@@ -176,19 +178,21 @@ extension HookCleanupPlanner {
             change.disableAll = flag
             change.notes.append(flag ? "Set disableAllHooks to true" : "Remove disableAllHooks")
             changes[path] = change
-        case "set-hook-enabled":
-            try stageToggle(request, inventory: inventory, touched: &touched, into: &changes)
+        case .setHookEnabled(let hookID, let enabled):
+            try stageToggle(
+                hookID: hookID, enabled: enabled, inventory: inventory, touched: &touched,
+                into: &changes)
         default: throw HookError("Unsupported hook cleanup action")
         }
     }
 
     /// Kiro documents `hooks[].enabled: false` to skip one hook without deleting it.
     private func stageToggle(
-        _ request: HookCleanupRequest, inventory: HookInventory, touched: inout Set<String>,
+        hookID: String?, enabled: Bool?, inventory: HookInventory, touched: inout Set<String>,
         into changes: inout [String: SourceChange]
     ) throws {
-        guard let hook = inventory.hooks.first(where: { $0.id == request.hookID }),
-            let flag = request.enabled
+        guard let hook = inventory.hooks.first(where: { $0.id == hookID }),
+            let flag = enabled
         else { throw HookError("Hook no longer exists; rescan and replan") }
         guard Self.togglesEntries(hook) else {
             throw HookError("Only Kiro list-form hooks have a documented per-hook switch")
@@ -222,10 +226,10 @@ extension HookCleanupPlanner {
     }
 
     private func stageEdit(
-        _ request: HookCleanupRequest, inventory: HookInventory, touched: inout Set<String>,
+        _ edit: HookRequest.Edit, inventory: HookInventory, touched: inout Set<String>,
         into changes: inout [String: SourceChange]
     ) throws {
-        guard let hook = inventory.hooks.first(where: { $0.id == request.hookID }) else {
+        guard let hook = inventory.hooks.first(where: { $0.id == edit.hookID }) else {
             throw HookError("Hook no longer exists; rescan and replan")
         }
         guard touched.insert(hook.id).inserted else {
@@ -240,8 +244,8 @@ extension HookCleanupPlanner {
         guard hook.handlerType == "command" else {
             throw HookError("Only command handlers can be edited")
         }
-        let handler = try validatedHandler(request.handler, host: hook.source.host)
-        let matcher = normalized(request.matcher)
+        let handler = try validatedHandler(edit.handler, host: hook.source.host)
+        let matcher = normalized(edit.matcher)
         let path = hook.source.path
         var change =
             try changes[path]

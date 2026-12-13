@@ -209,10 +209,12 @@ extension HookInventoryReader {
         let values = hooks.arrayValue ?? [hooks]
         return values.enumerated().compactMap { index, value in
             if let relative = value.stringValue {
-                let target = URL(fileURLWithPath: path).appendingPathComponent(relative)
-                    .standardizedFileURL.resolvingSymlinksInPath().path
-                let root = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
-                guard target.hasPrefix(root + "/") else { return descriptor }
+                let target = PathContainment.resolved(
+                    URL(fileURLWithPath: path).appendingPathComponent(relative).path)
+                let root = PathContainment.resolved(path)
+                guard target != root, PathContainment.contains(target, in: root) else {
+                    return descriptor
+                }
                 return SourceDescriptor(
                     host: host, path: target, tier: "plugin", scope: plugin.scope,
                     scopeRoot: plugin.scopeRoot, pluginID: plugin.id)

@@ -34,8 +34,6 @@ public struct SourceCandidate: Equatable, Sendable, Identifiable {
         let source = result.repo ?? ""
         return source.contains("/") ? source : "https://" + source
     }
-
-    var isGitHub: Bool { result.repo?.contains("/") == true }
 }
 
 /// Finds where an ownerless skill came from: skills.sh listings with the

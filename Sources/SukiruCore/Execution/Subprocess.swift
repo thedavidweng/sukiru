@@ -11,7 +11,6 @@ struct SubprocessOutcome: Equatable, Sendable {
     /// Nil only in the pathological "stopped but never reaped" case.
     let termination: SubprocessTermination?
     let timedOut: Bool
-    let duration: TimeInterval
 }
 
 /// The child could not be spawned at all (posix_spawn itself failed).
@@ -47,7 +46,6 @@ enum Subprocess {
         _ invocation: SubprocessInvocation, timeout: TimeInterval
     ) throws -> SubprocessOutcome {
         let pid = try spawn(invocation)
-        let start = Date()
         let reaped = DispatchSemaphore(value: 0)
         let statusBox = WaitStatusBox()
         // A dedicated thread, not a global queue: on a busy machine the
@@ -68,11 +66,9 @@ enum Subprocess {
                 _ = reaped.wait(timeout: .now() + 5)
             }
         }
-        let duration = Date().timeIntervalSince(start)
         return SubprocessOutcome(
             termination: termination(of: statusBox.status),
-            timedOut: timedOut,
-            duration: duration)
+            timedOut: timedOut)
     }
 
     /// Decodes a waitpid status word into a termination kind.

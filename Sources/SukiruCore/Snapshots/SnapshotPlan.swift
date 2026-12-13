@@ -51,18 +51,15 @@ struct SnapshotPlan: Equatable, Sendable {
         if workspaceID == "user" {
             return skill.scope == .user
         }
-        guard workspaceID.hasPrefix("project:") else {
+        guard let root = ScopeBucket.projectRoot(in: workspaceID) else {
             return false
         }
-        let root = String(workspaceID.dropFirst("project:".count))
         return skill.scope == .project
             && skill.placements.contains { $0.path.hasPrefix(root + "/") }
     }
 
     static func touchedProjectRoots(_ workspaceIDs: Set<String>) -> [String] {
-        workspaceIDs.filter { $0.hasPrefix("project:") }
-            .map { String($0.dropFirst("project:".count)) }
-            .sorted()
+        workspaceIDs.compactMap { ScopeBucket.projectRoot(in: $0) }.sorted()
     }
 
     static func placementSnapshots(of skills: [Skill]) -> [PlacementSnapshot] {

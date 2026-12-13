@@ -9,12 +9,8 @@ struct ExtensionLibraryView: View {
 
     private var host: ExtensionHost { state.hookState.extensionHost }
     private var items: [AgentExtension] {
-        state.extensions(for: host, mcp: state.hookState.showsMCP).filter { item in
-            filter.isEmpty
-                || item.name.localizedCaseInsensitiveContains(filter)
-                || item.producer.localizedCaseInsensitiveContains(filter)
-                || (item.detail ?? item.path).localizedCaseInsensitiveContains(filter)
-        }
+        state.filteredExtensions(
+            for: host, mcp: state.hookState.showsMCP, filter: filter)
     }
     private var categories: [ExtensionCategory] {
         host.categories.filter { ($0 == .mcpServer) == state.hookState.showsMCP }

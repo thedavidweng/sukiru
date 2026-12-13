@@ -211,14 +211,13 @@ extension SidebarView {
         let storage = installed ? $collapsedAgents : $expandedLeftoverAgents
         return Binding(
             get: {
-                storage.wrappedValue.split(separator: ",").contains(Substring(agent.id))
-                    != installed
+                SidebarExpansion.isExpanded(
+                    id: agent.id, installed: installed, storage: storage.wrappedValue)
             },
             set: { expanded in
-                var ids = storage.wrappedValue.split(separator: ",").map(String.init)
-                ids.removeAll { $0 == agent.id }
-                if expanded != installed { ids.append(agent.id) }
-                storage.wrappedValue = ids.joined(separator: ",")
+                storage.wrappedValue = SidebarExpansion.storage(
+                    id: agent.id, expanded: expanded, installed: installed,
+                    storage: storage.wrappedValue)
             })
     }
 

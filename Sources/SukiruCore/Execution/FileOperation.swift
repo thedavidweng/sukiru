@@ -180,11 +180,11 @@ public enum FileOperation: Equatable, Sendable {
                 path: path, destination: destination, environment: environment)
             try moveOutsideDiscovery(path, destination: destination)
         } else {
-            try movePlugin(path, destination: destination)
+            try moveLegacyPlugin(path, destination: destination)
         }
     }
 
-    private static func movePlugin(_ path: String, destination: String) throws {
+    private static func moveLegacyPlugin(_ path: String, destination: String) throws {
         guard PluginLocalDisable.hasLegacyDefinition(at: path) else {
             throw FileOperationError(
                 "The local plugin definition changed; inspect it again before disabling")

@@ -64,6 +64,54 @@ extension AppState {
         HookCleanupPlanner(environment: environment).orcaDisableAvailable
     }
 
+    func filteredHooks(for host: HookHost, search: String) -> [AgentHook] {
+        hooks(for: host).filter {
+            search.isEmpty
+                || [
+                    $0.event, $0.source.path, hookProducerTitle($0),
+                    $0.details["command"]?.stringValue ?? ""
+                ].contains {
+                    $0.localizedCaseInsensitiveContains(search)
+                }
+        }
+    }
+
+    func hookInventoryIssues(for host: HookHost) -> [HookInventoryIssue] {
+        report?.hookInventory?.issues.filter { $0.host == host } ?? []
+    }
+
+    func attentionHooks(in hooks: [AgentHook]) -> [AgentHook] {
+        hooks.filter { $0.health.isProblem }
+    }
+
+    func managedHooks(in hooks: [AgentHook]) -> [AgentHook] {
+        hooks.filter {
+            !$0.health.isProblem && [.externallyManaged, .sourceManaged].contains($0.health)
+        }
+    }
+
+    func otherHooks(in hooks: [AgentHook]) -> [AgentHook] {
+        hooks.filter {
+            !$0.health.isProblem && ![.externallyManaged, .sourceManaged].contains($0.health)
+        }
+    }
+
+    func hookScopeGroups(_ hooks: [AgentHook]) -> [(root: String, hooks: [AgentHook])] {
+        let byScope = Dictionary(grouping: hooks, by: \.source.scopeRoot)
+        return byScope.keys.sorted().map { ($0, byScope[$0] ?? []) }
+    }
+
+    func filteredExtensions(
+        for host: ExtensionHost, mcp: Bool, filter: String
+    ) -> [AgentExtension] {
+        extensions(for: host, mcp: mcp).filter { item in
+            filter.isEmpty
+                || item.name.localizedCaseInsensitiveContains(filter)
+                || item.producer.localizedCaseInsensitiveContains(filter)
+                || (item.detail ?? item.path).localizedCaseInsensitiveContains(filter)
+        }
+    }
+
     func extensions(for host: ExtensionHost, mcp: Bool) -> [AgentExtension] {
         (report?.extensionInventory?.extensions ?? []).filter {
             $0.host == host && ($0.category == .mcpServer) == mcp
@@ -114,6 +162,27 @@ extension AppState {
         }
         return hook.attribution.producer == "Unknown"
             ? String(localized: "Unknown") : hook.attribution.producer
+    }
+
+    func managingPlugin(of hook: AgentHook) -> PluginInstallation? {
+        report?.pluginInventory?.installations.first { $0.id == hook.source.managingPluginID }
+    }
+
+    func managingSkill(of hook: AgentHook) -> Skill? {
+        report?.skills.first { skill in
+            skill.placements.contains { hook.source.managingSource == $0.path + "/SKILL.md" }
+        }
+    }
+
+    /// Codex `config.toml` tables stay remove-only; only command handlers are editable.
+    func canEditHook(_ hook: AgentHook) -> Bool {
+        [.claude, .codex].contains(hook.source.host) && hook.handlerType == "command"
+            && !hook.source.path.hasSuffix(".toml")
+    }
+
+    func offersOrcaDisable(for hook: AgentHook) -> Bool {
+        hook.attribution.producer == "Orca" && hook.attribution.producerPresent == true
+            && hook.source.writable && orcaHookDisableAvailable
     }
 
     func reviewedHooks(for command: BatchCommand) -> [AgentHook] {

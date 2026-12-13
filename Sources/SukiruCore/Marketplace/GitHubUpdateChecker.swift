@@ -127,8 +127,7 @@ public struct GitHubUpdateChecker: Sendable {
         let row =
             #/^\s*[•*]\s+(?<name>\S+)\s+\([^)]*\)\s+(?<change>.*?)\s*(?:\[(?<ref>[^\]]*)\])?\s*$/#
         return output.components(separatedBy: "\n").compactMap { line in
-            let plain = line.replacingOccurrences(
-                of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
+            let plain = stripANSIEscapes(line)
             guard let match = plain.wholeMatch(of: row) else { return nil }
             let change = String(match.output.change)
             let tree: Substring

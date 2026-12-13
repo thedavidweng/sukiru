@@ -1,5 +1,11 @@
 import SukiruCore
 
+enum PluginCatalogInstallation {
+    /// `help` carries the nuance of a name-only or host-recorded match.
+    case installed(help: String?)
+    case configured
+}
+
 extension PluginMarketplace {
     func catalogID(_ entry: PluginCatalogEntry) -> String { id + "\n" + entry.name }
 
@@ -44,4 +50,8 @@ extension AppState {
         }
         return nil
     }
+}
+
+extension AppState {
+    var pluginActionsBusy: Bool { batchMutationInFlight || pluginManagement.planning }
 }

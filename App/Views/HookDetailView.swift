@@ -86,33 +86,12 @@ struct HookActions: View {
     @Environment(AppState.self) private var state
     let hook: AgentHook
 
-    private var managingPlugin: PluginInstallation? {
-        state.report?.pluginInventory?.installations.first { $0.id == hook.source.managingPluginID }
-    }
-
-    private var managingSkill: Skill? {
-        state.report?.skills.first { skill in
-            skill.placements.contains { hook.source.managingSource == $0.path + "/SKILL.md" }
-        }
-    }
-
-    /// Codex `config.toml` tables stay remove-only; only command handlers are editable.
-    private var canEdit: Bool {
-        [.claude, .codex].contains(hook.source.host) && hook.handlerType == "command"
-            && !hook.source.path.hasSuffix(".toml")
-    }
-
-    private var offersOrcaDisable: Bool {
-        hook.attribution.producer == "Orca" && hook.attribution.producerPresent == true
-            && hook.source.writable && state.orcaHookDisableAvailable
-    }
-
     var body: some View {
         Section("Actions") {
             Button("Show in Finder") { state.revealInFinder([hook.source.path]) }
                 .accessibilityIdentifier("sukiru.hooks.reveal")
                 .help("Reveal the authoritative hook source without executing it")
-            if let plugin = managingPlugin {
+            if let plugin = state.managingPlugin(of: hook) {
                 Button("Show Managing Plugin") {
                     state.pluginHost = plugin.host
                     state.selectedPluginIDs = [plugin.id]
@@ -121,7 +100,7 @@ struct HookActions: View {
                 .accessibilityIdentifier("sukiru.hooks.plugin")
                 .help("Manage this hook through its plugin lifecycle")
             }
-            if let skill = managingSkill {
+            if let skill = state.managingSkill(of: hook) {
                 Button("Show Managing Skill") {
                     state.libraryScope = .all
                     state.selectedSkillIDs = [AppState.skillID(skill)]
@@ -130,7 +109,7 @@ struct HookActions: View {
                 .accessibilityIdentifier("sukiru.hooks.skill")
                 .help("Inspect the skill that defines this hook")
             }
-            if offersOrcaDisable {
+            if state.offersOrcaDisable(for: hook) {
                 Button("Queue Orca Hook Disable") { state.queueHookProducer("Orca", disable: true) }
                     .disabled(state.batchMutationInFlight)
                     .accessibilityIdentifier("sukiru.hooks.disableOrca")
@@ -142,7 +121,7 @@ struct HookActions: View {
                     )
                     .foregroundStyle(.secondary)
                 }
-                if canEdit {
+                if state.canEditHook(hook) {
                     Button("Edit…") { state.hookState.editor = .edit(hook) }
                         .disabled(state.batchMutationInFlight)
                         .accessibilityIdentifier("sukiru.hooks.edit")

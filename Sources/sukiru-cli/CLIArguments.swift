@@ -24,21 +24,31 @@ struct CLIArguments: Sendable {
         return positional
     }
 
-    func integer(_ name: String, default defaultValue: Int) -> Int {
+    func integer(_ name: String, default defaultValue: Int) throws -> Int {
         guard let text = string(name) else { return defaultValue }
-        return Int(text)!
+        guard let value = Int(text) else {
+            throw CLIUsageError("Invalid value '\(text)' for '--\(name)'")
+        }
+        return value
     }
 
-    func double(_ name: String) -> Double? {
+    func double(_ name: String) throws -> Double? {
         guard let text = string(name) else { return nil }
-        return Double(text)!
+        guard let value = Double(text) else {
+            throw CLIUsageError("Invalid value '\(text)' for '--\(name)'")
+        }
+        return value
     }
 
     func enumeration<Value: RawRepresentable>(
         _ name: String, default defaultValue: Value? = nil
     ) throws -> Value where Value.RawValue == String {
         if string(name) == nil, let defaultValue { return defaultValue }
-        return Value(rawValue: try required(name))!
+        let text = try required(name)
+        guard let value = Value(rawValue: text) else {
+            throw CLIUsageError("Invalid value '\(text)' for '--\(name)'")
+        }
+        return value
     }
 
     init(_ tokens: [String], options: [CLIOption]) throws {

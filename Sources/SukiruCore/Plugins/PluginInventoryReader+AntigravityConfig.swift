@@ -43,7 +43,7 @@ extension PluginInventoryReader {
                     key == "inherits"
                     ? antigravityConfiguredPlugins(
                         absolute, relativeTo: root, visited: &visited, issues: &issues)
-                    : antigravityDirectories(absolute, issues: &issues).map { ($0, file) }
+                    : pluginDirectories(absolute, issues: &issues).map { ($0, file) }
                 if key == "entries" {
                     candidates += antigravityNestedCandidates(
                         entry, root: absolute, file: file, issues: &issues)
@@ -62,7 +62,7 @@ extension PluginInventoryReader {
         return includes.filter { $0.contains("/") }.compactMap { name in
             let nested = URL(fileURLWithPath: root).appendingPathComponent(name).standardizedFileURL
                 .path
-            guard antigravityContained(nested, root: root, issues: &issues),
+            guard requirePluginContainment(nested, root: root, issues: &issues),
                 DefaultFileSystemProbe().isDirectory(atPath: nested)
             else { return nil }
             return (nested, file)
@@ -106,7 +106,7 @@ extension PluginInventoryReader {
     func antigravityCatalogs(issues: inout [Issue]) -> [PluginMarketplace] {
         let cache = HostPathResolver.join(
             environment.home, ".gemini/antigravity-cli/cache/marketplaces")
-        return antigravityDirectories(cache, issues: &issues).compactMap { directory in
+        return pluginDirectories(cache, issues: &issues).compactMap { directory in
             let file = HostPathResolver.join(directory, "marketplace.json")
             guard let catalog = json(file, issues: &issues), let name = catalog["name"] as? String,
                 let entries = catalog["plugins"] as? [[String: Any]]
@@ -129,20 +129,18 @@ extension PluginInventoryReader {
     private func antigravityCatalogEntry(
         _ entry: [String: Any], name: String
     ) -> PluginCatalogEntry {
-        let author = entry["author"] as? [String: Any]
-        let category = entry["category"]
         return PluginCatalogEntry(
             name: name, source: Self.antigravityArchive(entry["source"]),
             version: entry["version"] as? String,
             displayName: entry["displayName"] as? String,
             summary: entry["description"] as? String,
             logo: entry["logo"] as? String,
-            author: author?["name"] as? String ?? entry["author"] as? String,
-            homepage: entry["homepage"] as? String,
+            author: CatalogFields.authorObjectOrString(entry),
+            homepage: CatalogFields.homepage(entry),
             repository: entry["repository"] as? String,
-            license: entry["license"] as? String,
-            categories: (category as? String).map { [$0] } ?? category as? [String],
-            keywords: entry["keywords"] as? [String],
+            license: CatalogFields.license(entry),
+            categories: CatalogFields.categoryStringOrArray(entry),
+            keywords: CatalogFields.keywords(in: entry),
             suggestedPrompts: entry["suggestedPrompts"] as? [String])
     }
 

@@ -20,6 +20,16 @@ struct CodexPluginLayout {
         var isTop: Bool { multiline == nil && depth == 0 }
     }
 
+    /// Physical line numbers where a TOML statement can begin.
+    static func statementStarts(_ lines: [String]) -> [Int] {
+        var state = LexState()
+        return lines.indices.filter { index in
+            let start = state.isTop
+            lex(Array(lines[index].utf8), &state)
+            return start
+        }
+    }
+
     private(set) var header: Line?
     private(set) var valueRange: Range<Int>?
     private(set) var value: Bool?

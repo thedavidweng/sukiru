@@ -64,9 +64,7 @@ extension HookInventoryReader {
     /// value resolves against the settings directory. Unreadable settings are returned as the
     /// source itself so the inventory records an issue instead of silently missing the file.
     private func museHooksPath() -> String? {
-        let directory =
-            environment.externalValue(for: "XDG_CONFIG_HOME").map { $0 + "/muse" }
-            ?? environment.home + "/.config/muse"
+        let directory = HostPathResolver.xdgConfigBase(environment: environment) + "/muse"
         let settings = directory + "/settings.json"
         guard FileManager.default.fileExists(atPath: settings) else { return nil }
         guard let data = FileManager.default.contents(atPath: settings),

@@ -159,7 +159,7 @@ extension PluginInventoryReader {
     /// Droid searches skill folders recursively; the first directory holding SKILL.md is a skill.
     private func droidSkills(_ directory: String, into result: inout [PluginComponent]) {
         var ignored: [Issue] = []
-        for child in antigravityDirectories(directory, issues: &ignored) {
+        for child in pluginDirectories(directory, issues: &ignored) {
             if FileManager.default.fileExists(atPath: HostPathResolver.join(child, "SKILL.md")) {
                 let name = URL(fileURLWithPath: child).lastPathComponent
                 result.append(PluginComponent(kind: "skills", name: name, path: child))
@@ -286,15 +286,13 @@ extension PluginInventoryReader {
                 name: name, source: Self.claudeSourceLabel(entry["source"]),
                 version: entry["version"] as? String)
             listing.summary = entry["description"] as? String
-            listing.categories =
-                (entry["category"] as? String).map { [$0] } ?? entry["category"] as? [String]
-            listing.homepage = entry["homepage"] as? String
+            listing.categories = CatalogFields.categoryStringOrArray(entry)
+            listing.homepage = CatalogFields.homepage(entry)
             listing.repository = entry["repository"] as? String
-            listing.license = entry["license"] as? String
-            listing.keywords = entry["tags"] as? [String] ?? entry["keywords"] as? [String]
-            listing.author =
-                (entry["author"] as? [String: Any])?["name"] as? String ?? entry["author"]
-                as? String
+            listing.license = CatalogFields.license(entry)
+            listing.keywords = CatalogFields.keywords(
+                in: entry, preferred: "tags", alternate: "keywords")
+            listing.author = CatalogFields.authorObjectOrString(entry)
             return listing
         }
     }

@@ -95,15 +95,7 @@ public struct VercelLockEntry: Equatable, Sendable {
 
     /// `YYYY-MM-DDTHH:MM:SSZ`, Go's `time.RFC3339` layout for a UTC time.
     static func isWholeSecondUTC(_ stamp: String) -> Bool {
-        let digitPositions = [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18]
-        let chars = Array(stamp.utf8)
-        guard chars.count == 20, chars[4] == UInt8(ascii: "-"), chars[7] == UInt8(ascii: "-"),
-            chars[10] == UInt8(ascii: "T"), chars[13] == UInt8(ascii: ":"),
-            chars[16] == UInt8(ascii: ":"), chars[19] == UInt8(ascii: "Z")
-        else { return false }
-        return digitPositions.allSatisfy {
-            (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(chars[$0])
-        }
+        stamp.wholeMatch(of: #/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/#) != nil
     }
 }
 

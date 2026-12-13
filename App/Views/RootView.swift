@@ -23,32 +23,16 @@ struct RootView: View {
         .sheet(isPresented: $state.showingBatchConfirm, onDismiss: state.dismissBatchConfirm) {
             BatchConfirmSheet()
         }
-        .sheet(isPresented: showingSourceSheet) {
-            if let skill = state.sourceSheetSkill {
-                OrphanSourceSheet(skill: skill)
-            }
-        }
-        .sheet(isPresented: showingPinSheet) {
-            if let skill = state.pinSheetSkill {
-                PinSheet(skill: skill)
+        .sheet(item: $state.librarySheet) { sheet in
+            switch sheet {
+            case .orphanSource(let skill): OrphanSourceSheet(skill: skill)
+            case .pin(let skill): PinSheet(skill: skill)
             }
         }
         .modifier(HistoryConfirmations())
         .sheet(isPresented: $state.pluginManagement.showingSheet) {
             PluginManagementSheet()
         }
-    }
-
-    private var showingSourceSheet: Binding<Bool> {
-        Binding(
-            get: { state.sourceSheetSkill != nil },
-            set: { if !$0 { state.sourceSheetSkill = nil } })
-    }
-
-    private var showingPinSheet: Binding<Bool> {
-        Binding(
-            get: { state.pinSheetSkill != nil },
-            set: { if !$0 { state.pinSheetSkill = nil } })
     }
 
     /// Finder-style Refresh, shared by every surface: the no-watchers model
@@ -61,8 +45,8 @@ struct RootView: View {
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
-            .axButtonToken("sukiru.toolbar.refresh", disabled: state.healthCheckRunning)
-            .disabled(state.healthCheckRunning)
+            .axButtonToken("sukiru.toolbar.refresh", disabled: state.scanIsRunning)
+            .disabled(state.scanIsRunning)
             .help(
                 "Re-reads the library and snapshots from disk (⌘R). External changes appear only after Refresh."
             )
