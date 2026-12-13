@@ -26,7 +26,10 @@ struct DoctorTests {
         let report = try CLIRunner.run(["doctor", "--mcp", "--json"], environment: env)
         let entries = try #require(
             try JSONSerialization.jsonObject(with: report.stdout) as? [[String: Any]])
-        #expect(entries.compactMap { $0["entry"] as? String }.sorted() == ["bad", "local"])
+        // "dynamic" expands ${VERSION} at runtime, so doctor lists it for review only.
+        #expect(
+            entries.compactMap { $0["entry"] as? String }.sorted() == ["bad", "dynamic", "local"])
+        #expect(entries.first { $0["entry"] as? String == "dynamic" }?["repair"] == nil)
         #expect(String(bytes: report.stdout, encoding: .utf8)?.contains("private-value") == false)
         let review = try CLIRunner.run(["doctor", "--hooks"], environment: env)
         #expect(
@@ -87,5 +90,91 @@ struct DoctorTests {
           "dynamic":{"command":"/opt/${VERSION}/server"}
         }}
         """
+    }
+}
+
+extension DoctorTests {
+    @Test("Gemini hook and MCP removals in one settings file apply and roll back together")
+    func sharedGeminiFile() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let env = ["SUKIRU_HOME": home, "HOME": home, "PATH": "/usr/bin:/bin"]
+        let settings = """
+            {"hooks":{"AfterTool":[{"hooks":[
+              {"type":"command","command":"\(home)/missing-hook"},
+              {"type":"command","command":"/bin/true"}
+            ]}]},
+             "mcpServers":{
+              "bad":{"command":"\(home)/missing-server"},
+              "keep":{"command":"/bin/true"}
+            }}
+            """
+        try tree.file("home/.gemini/settings.json", contents: settings)
+        let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run"], environment: env)
+        #expect(preview.exitCode == 0)
+        let result = try CLIRunner.run(
+            ["doctor", "--fix", "--yes", "--confirm-dangerous", "--json"], environment: env)
+        #expect(result.exitCode == 0)
+        let after = try String(contentsOfFile: home + "/.gemini/settings.json", encoding: .utf8)
+        #expect(!after.contains("missing-hook") && !after.contains("missing-server"))
+        #expect(after.contains("/bin/true") && after.contains("keep"))
+        let record = try #require(try result.jsonObject())
+        let batch = try #require(record["batchID"] as? String)
+        let undo = try CLIRunner.run(["rollback", "--batch", batch, "--yes"], environment: env)
+        #expect(undo.exitCode == 0)
+        #expect(
+            try String(contentsOfFile: home + "/.gemini/settings.json", encoding: .utf8) == settings
+        )
+    }
+
+    @Test("Review-only MCP findings: shell wrappers, odd command types, suspicious paths")
+    func reviewOnlyMCP() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let env = ["SUKIRU_HOME": home, "HOME": home, "PATH": "/usr/bin:/bin"]
+        let servers = """
+            {"mcpServers":{
+              "wrapped":{"command":"/bin/sh","args":["-c","/missing/server --flag"]},
+              "numeric":{"command":42},
+              "traversal":{"command":"/opt/../missing/server"}
+            }}
+            """
+        try tree.file("home/.cursor/mcp.json", contents: servers)
+        let report = try CLIRunner.run(["doctor", "--mcp", "--json"], environment: env)
+        let entries = try #require(
+            try JSONSerialization.jsonObject(with: report.stdout) as? [[String: Any]])
+        #expect(
+            entries.compactMap { $0["entry"] as? String }.sorted()
+                == ["numeric", "traversal", "wrapped"])
+        #expect(entries.allSatisfy { $0["repair"] == nil })
+        let fix = try CLIRunner.run(
+            ["doctor", "--fix", "--yes", "--confirm-dangerous"], environment: env)
+        #expect(fix.exitCode == 0)
+        #expect(try String(contentsOfFile: home + "/.cursor/mcp.json", encoding: .utf8) == servers)
+    }
+
+    @Test("Indented Codex trust table headers are still reported")
+    func indentedTrust() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        try tree.file(
+            "home/.codex/hooks.json",
+            contents: """
+                {"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"/bin/true"}]}]}}
+                """)
+        try tree.file(
+            "home/.codex/config.toml",
+            contents: """
+                [hooks.state."\(home)/.codex/hooks.json:pre_tool_use:0:0"]
+                trusted_hash = "a"
+                  [hooks.state."\(home)/.codex/hooks.json:pre_tool_use:0:1"]
+                  trusted_hash = "b"
+                """)
+        let doctor = AgentDoctor(
+            environment: SukiruEnvironment(
+                reader: DictionaryEnvironmentReader(["SUKIRU_HOME": home])))
+        let findings = doctor.inspect(HookInventory(hooks: [], issues: []))
+        #expect(findings.count == 1)
+        #expect(findings.first?.entry.hasSuffix(":0:1") == true)
     }
 }

@@ -50,7 +50,14 @@ public struct AgentDoctor {
                 else { continue }
                 let words = command.arrayValue ?? [command] + (server["args"]?.arrayValue ?? [])
                 let argv = words.compactMap(\.stringValue)
-                guard argv.count == words.count, let issue = check(argv) else { continue }
+                let issue: Issue?
+                if argv.count != words.count {
+                    issue = Issue(reason: "Command is not a string or a list of strings")
+                } else {
+                    // A shell wrapper can hide a missing target; report it for review only.
+                    issue = check(argv) ?? shellReview(argv)
+                }
+                guard let issue else { continue }
                 findings.append(
                     DoctorFinding(
                         path: source.path, entry: item.name, reason: issue.reason,
@@ -99,7 +106,7 @@ public struct AgentDoctor {
     private func target(_ path: String, executable: Bool) -> Issue? {
         guard !path.contains("/../"), !path.contains("\0"),
             !path.contains(where: { "$`*?{}[]%".contains($0) })
-        else { return nil }
+        else { return Issue(reason: "Path needs manual review: " + path) }
         var info = stat()
         guard stat(path, &info) == 0 else {
             if errno == ENOENT { return Issue(reason: "Missing target: " + path, missing: true) }
@@ -121,7 +128,9 @@ public struct AgentDoctor {
             let file = HostConfigFile.json(source),
             let groups = file.value(at: ["hooks"])?.objectValue
         else { return [] }
-        return text.components(separatedBy: .newlines).compactMap { line in
+        return text.components(separatedBy: .newlines).compactMap { rawLine in
+            // TOML allows leading whitespace before a table header.
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
             guard line.hasPrefix("[hooks.state."), let keys = try? PluginTOMLReader.tableKeys(line),
                 keys.count == 3, keys.prefix(2) == ["hooks", "state"],
                 keys[2].hasPrefix(source + ":")
