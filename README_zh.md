@@ -193,6 +193,7 @@ sukiru plugins install NAME@MARKET --host claude-code --scope user --dry-run
 sukiru plugins marketplaces list
 sukiru plugins disable-local ~/.config/opencode/plugins/old.ts --host opencode --scope user --dry-run
 sukiru plugins disable NAME@MARKET --host claude-code --scope project --root /absolute/project --settings-scope local --dry-run
+sukiru storage --json
 sukiru snapshots --json
 sukiru history prune --json         # apply the retention limits from settings.json
 sukiru history clear --yes          # remove all snapshots and records
@@ -200,6 +201,16 @@ sukiru rollback --batch ID --dry-run
 sukiru rollback --batch ID --yes --preserve /absolute/conflict/path
 sukiru capabilities --json
 ```
+
+运行 `sukiru storage` 可按 Agent 查看历史文件的磁盘占用。检查范围限于默认目录中的
+Claude Code、Droid、Grok 和 OMP 的 JSONL 会话、Droid 轮转日志、Codex 应用日志以及
+Devin 会话摘要。Codex 线程由 Codex 自行压缩。数据库和项目文件不在检查范围内。
+
+压缩前先关闭对应的 Agent。例如，运行 `sukiru storage --host droid --compress --confirm-dangerous`
+后按提示确认。只有 APFS 上至少 64 KiB、七天内未修改的普通文件才会入选。
+Sukiru 跳过打开中的文件、链接和带有不支持的元数据的文件。只有副本占用更少空间且内容逐字节一致时，
+才会替换原文件。macOS 读取时自动解压。每次只执行一次，不创建回滚快照。
+节省量按文件分配的磁盘块计算，APFS 快照或克隆共享数据时，实际可用空间的变化可能不同。
 
 Antigravity 插件支持覆盖 App 与 CLI 共享的插件、内置插件、项目自动发现、组件、已配置的启用状态和缓存目录。
 原生操作通过 `agy`（自 1.4.7 起验证）执行：install、uninstall、enable、disable、list、import、validate 和 link。
