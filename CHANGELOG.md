@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.0](https://github.com/thedavidweng/sukiru/compare/v1.23.1...v1.24.0) (2026-12-14)
+
+
+### ✨ Features
+
+* **cli:** inspect and compress idle agent history on APFS ([b34a626](https://github.com/thedavidweng/sukiru/commit/b34a626f35103b8cc8f1101131f723150f204cde))
+
 ## [1.23.1](https://github.com/thedavidweng/sukiru/compare/v1.23.0...v1.23.1) (2026-12-13)
 
 
