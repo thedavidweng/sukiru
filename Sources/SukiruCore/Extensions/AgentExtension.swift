@@ -15,6 +15,7 @@ public enum ExtensionHost: String, Codable, CaseIterable, Sendable {
     case openclaude
     case codex
     case cursor
+    case antigravity
     case droid
     case devin
     case muse
@@ -35,7 +36,7 @@ public enum ExtensionHost: String, Codable, CaseIterable, Sendable {
         case .amp: [.autoloaded]
         case .dsh: [.package]
         case .openclaude, .devin: [.plugin, .mcpServer]
-        case .claude, .codex, .cursor, .droid, .muse, .gemini, .grok: [.mcpServer]
+        case .claude, .codex, .cursor, .antigravity, .droid, .muse, .gemini, .grok: [.mcpServer]
         }
     }
 }

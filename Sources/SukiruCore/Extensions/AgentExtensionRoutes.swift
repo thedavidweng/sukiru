@@ -132,7 +132,13 @@ struct AgentExtensionRoutes {
 
     private func mcpServer(_ item: AgentExtension, _ action: ExtensionAction) throws -> Route {
         let cli = mcpCLI(item, action)
-        if let cli, let command = native(item, cli, help: 3) { return .commands([command]) }
+        if let cli {
+            let command =
+                item.host == .antigravity
+                ? native(item, cli, help: 2, verb: action.rawValue)
+                : native(item, cli, help: 3)
+            if let command { return .commands([command]) }
+        }
         // A file edit creates missing parents, so a server removed since the scan would return.
         let current = FileManager.default.contents(atPath: item.path).map(HookInventoryReader.hash)
         guard current == item.contentHash else {
@@ -154,6 +160,7 @@ struct AgentExtensionRoutes {
         case .codex, .hermes:
             remove ? [item.host.rawValue, "mcp", "remove", item.name] : nil
         case .gemini: ["gemini", "mcp", action.rawValue, item.name]
+        case .antigravity: ["agy", "mcp", action.rawValue, item.name]
         case .droid: remove ? ["droid", "mcp", "remove", item.name] : nil
         case .grok: ["grok", "mcp", action.rawValue, item.name]
         case .devin: ["devin", "mcp", action.rawValue, item.name, "--scope", "user"]
@@ -182,7 +189,7 @@ struct AgentExtensionRoutes {
             return remove
                 ? [.jsonMember(keys: keys, value: nil)]
                 : [.jsonItem(keys: ["mcp", "excluded"], item: item.name, present: disable)]
-        case .droid:
+        case .antigravity, .droid:
             return [
                 .jsonMember(
                     keys: remove ? keys : keys + ["disabled"], value: disable ? .bool(true) : nil)
@@ -213,7 +220,8 @@ struct AgentExtensionRoutes {
         _ item: AgentExtension, _ argv: [String], help: Int, verb: String? = nil
     ) -> BatchCommand? {
         let word = verb ?? argv[help - 1]
-        guard let owner = OwningCLI(rawValue: argv[0] == "cursor-agent" ? "cursor" : argv[0]),
+        let ownerName = ["cursor-agent": "cursor", "agy": "antigravity"][argv[0]] ?? argv[0]
+        guard let owner = OwningCLI(rawValue: ownerName),
             probe.mentions(argv[0], Array(argv[1..<max(help, 1)]), word)
         else { return nil }
         let intent = "\(Self.verb(argv)) \(item.name) with the \(argv[0]) CLI"

@@ -204,4 +204,110 @@ extension HookCLIIntegrationTests {
         #expect(try read(log) == "mcp disable rea\n")
         #expect(try read(config) == "[mcp_servers.rea]\ncommand = \"npx\"\n")
     }
+
+    @Test("Antigravity MCP state is read once when the legacy path is a symlink")
+    func antigravityMCPReader() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let config = try tree.file(
+            "home/.gemini/config/mcp_config.json",
+            contents: """
+                {"mcpServers":{
+                  "on":{"command":"npx"},
+                  "off":{"command":"npx","disabled":true}
+                }}
+                """)
+        try tree.symlink("home/.gemini/antigravity/mcp_config.json", to: config)
+        let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
+
+        let scan = try CLIRunner.run(["scan", "--json"], environment: env)
+        let report = try JSONDecoder().decode(ScanReport.self, from: scan.stdout)
+        let items = report.extensionInventory?.extensions.filter { $0.host == .antigravity } ?? []
+        #expect(items.count == 2)
+        #expect(items.allSatisfy { $0.path == config })
+        #expect(items.first { $0.name == "on" }?.enabled == true)
+        #expect(items.first { $0.name == "off" }?.enabled == false)
+    }
+
+    @Test("Antigravity MCP file edits disable, enable, and remove exact entries without agy")
+    func antigravityMCPFileEdits() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let original = """
+            {"mcpServers":{
+              "drop":{"command":"npx"},
+              "keep":{"command":"npx","args":["server"]},
+              "off":{"command":"npx","disabled":true},
+              "on":{"command":"npx"}
+            }}
+            """
+        let config = try tree.file("home/.gemini/config/mcp_config.json", contents: original)
+        let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
+
+        let (plan, result) = try run(
+            [
+                ("disable", { $0.host == .antigravity && $0.name == "on" }),
+                ("enable", { $0.host == .antigravity && $0.name == "off" }),
+                ("remove", { $0.host == .antigravity && $0.name == "drop" })
+            ], tree: tree, env: env)
+        #expect(plan.batch.commands.count == 1)
+        #expect(plan.batch.commands.first?.owningCLI == .file)
+        let edited = try #require(
+            try JSONSerialization.jsonObject(with: Data(read(config).utf8))
+                as? [String: [String: [String: Any]]])
+        let servers = try #require(edited["mcpServers"])
+        #expect(servers["drop"] == nil)
+        #expect(servers["on"]?["disabled"] as? Bool == true)
+        #expect(servers["off"]?["disabled"] == nil)
+        #expect(servers["keep"]?["args"] as? [String] == ["server"])
+
+        let id = try #require(try result?.jsonObject()?["batchID"] as? String)
+        let rollback = try CLIRunner.run(["rollback", "--yes", "--batch", id], environment: env)
+        #expect(rollback.exitCode == 0)
+        #expect(try read(config) == original)
+    }
+
+    @Test("Antigravity MCP native routing probes agy mcp help, not the action help")
+    func antigravityMCPNativeCommand() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let log = tree.path + "/agy.log"
+        try tree.executable(
+            "bin/agy",
+            contents: """
+                #!/bin/sh
+                if [ "$*" = "mcp --help" ]; then
+                  printf 'add\\nremove\\nlist\\nenable\\ndisable\\n'
+                else
+                  echo "$*" >> '\(log)'
+                fi
+                """)
+        try tree.file(
+            "home/.gemini/config/mcp_config.json",
+            contents: #"{"mcpServers":{"rea":{"command":"npx"}}}"#)
+        let env = CLIRunner.fixtureEnvironment(home: home, path: tree.path + "/bin:/usr/bin:/bin")
+
+        let plan = try run(
+            [("disable", { $0.host == .antigravity && $0.name == "rea" })], tree: tree, env: env
+        ).plan
+        #expect(plan.batch.commands.map(\.argv) == [["agy", "mcp", "disable", "rea"]])
+        #expect(plan.batch.commands.first?.owningCLI == .antigravity)
+        #expect(try read(log) == "mcp disable rea\n")
+    }
+
+    @Test("doctor checks Antigravity MCP servers")
+    func antigravityMCPDoctor() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let config = try tree.file(
+            "home/.gemini/config/mcp_config.json",
+            contents: "{\"mcpServers\":{\"bad\":{\"command\":\"\(home)/missing-server\"}}}")
+        let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
+
+        let report = try CLIRunner.run(["doctor", "--mcp", "--json"], environment: env)
+        let entries = try #require(
+            try JSONSerialization.jsonObject(with: report.stdout) as? [[String: Any]])
+        #expect(
+            entries.contains { $0["entry"] as? String == "bad" && $0["path"] as? String == config })
+    }
 }

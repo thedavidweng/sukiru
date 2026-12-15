@@ -43,6 +43,10 @@ extension AgentExtensionReader {
             MCPSource(.claude, home + "/.claude.json"),
             MCPSource(.openclaude, home + "/.openclaude.json"),
             MCPSource(.cursor, home + "/.cursor/mcp.json"),
+            MCPSource(
+                .antigravity, home + "/.gemini/config/mcp_config.json", toggle: .disabledKey),
+            MCPSource(
+                .antigravity, home + "/.gemini/antigravity/mcp_config.json", toggle: .disabledKey),
             MCPSource(.droid, home + "/.factory/mcp.json", toggle: .disabledKey),
             MCPSource(.devin, configHome + "/devin/mcp_config.json"),
             MCPSource(.muse, muse, toggle: .enabledKey),
@@ -63,8 +67,12 @@ extension AgentExtensionReader {
     }
 
     func mcpServers() -> [AgentExtension] {
-        mcpSources().flatMap { source -> [AgentExtension] in
+        var seen: Set<String> = []
+        return mcpSources().flatMap { source -> [AgentExtension] in
             guard let file = Self.read(source) else { return [] }
+            let resolved = URL(fileURLWithPath: file.path).resolvingSymlinksInPath().path
+            let identity = [source.host.rawValue, source.key, resolved].joined(separator: "\0")
+            guard seen.insert(identity).inserted else { return [] }
             let excluded = Set(file.strings(at: ["mcp", "excluded"]))
             let persisted = source.toggle == .excludedList ? geminiEnablement() : [:]
             return (file.value(at: [source.key])?.objectValue ?? [:]).sorted { $0.key < $1.key }

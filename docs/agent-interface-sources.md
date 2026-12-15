@@ -1,6 +1,6 @@
 # Agent interface sources
 
-Version: 2026-11-05
+Version: 2026-12-15
 
 The version is the date of the most recent change to this file. Update it, and the row's
 Checked date, whenever a source is re-verified or a command or key changes.
@@ -50,6 +50,7 @@ Sukiru tries the host's command first, when its CLI is on `PATH` and
 | Cursor | MCP server on/off, remove | `cursor-agent mcp disable\|enable <name>` | `~/.cursor/mcp.json` `mcpServers` (removal) | [CLI MCP](https://cursor.com/docs/cli/mcp) | 2026-10-30 (2026.10.22) |
 | Cursor | Marketplace add, update, remove | `agent plugin marketplace add <gitUrl> [--git-ref <ref>]\|update <nameOrUrl>\|remove <nameOrUrl>`; registration lookup `list --format json` | cached `marketplace.json` under `.cursor-plugin/`, `.claude-plugin/` or `.agents/plugins/` (read only) | [Plugins reference](https://cursor.com/docs/reference/plugins), installed operation help | 2026-11-02 (2026.10.22-27dcf5f; help and cached payload layouts) |
 | Cursor | Marketplace page (read only) | `agent plugin marketplace list --format json`; official catalog from `raw.githubusercontent.com` `cursor/plugins` | `~/.cursor/plugins/marketplaces/<host>/<path>/<commit>/` and `~/.cursor/plugins/cache/` (read only) | [Plugins reference](https://cursor.com/docs/reference/plugins), installed `list` help, [cursor/plugins](https://github.com/cursor/plugins) | 2026-11-02 (2026.10.22-27dcf5f; registrations, catalog entries and cache folders observed) |
+| Antigravity | MCP server remove, on/off | `agy mcp remove\|disable\|enable <name>` | `~/.gemini/config/mcp_config.json` `mcpServers.<name>.disabled`; legacy `~/.gemini/antigravity/mcp_config.json` is read as the same file when linked | [MCP](https://antigravity.google/docs/mcp/), `agy mcp --help`, [evidence](antigravity-plugin-interface-evidence.md#user-mcp-servers) | 2026-12-15 (1.5.31) |
 | Droid | Plugin install, update, uninstall | `droid plugin install\|update\|uninstall <plugin@marketplace> --scope user\|project` | `~/.factory/plugins/installed_plugins/*.json` (read only) | [Plugins](https://docs.factory.com/harness/plugins), `droid plugin --help` | 2026-10-31 (1.1.0) |
 | Droid | Plugin on/off | none | `enabledPlugins` in `~/.factory/settings.json` or `<project>/.factory/settings.json` | [Plugins](https://docs.factory.com/harness/plugins) | 2026-10-31 (1.1.0) |
 | Droid | Marketplace add, update, remove | `droid plugin marketplace add <source>\|update <name>\|remove <name>` | user `extraKnownMarketplaces`; a project declaration is removed from `<project>/.factory/settings.json`; registry `~/.factory/plugins/known_marketplaces/*.json` (read only) | [Plugins](https://docs.factory.com/harness/plugins), [Internal Plugin Marketplaces](https://docs.factory.com/enterprise/internal-plugin-marketplaces) | 2026-10-31 (1.1.0) |
