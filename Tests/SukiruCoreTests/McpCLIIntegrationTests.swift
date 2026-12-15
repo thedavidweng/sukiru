@@ -128,6 +128,33 @@ struct McpCLIIntegrationTests {
         #expect(String(bytes: result.stdout, encoding: .utf8)?.contains("already") == true)
     }
 
+    @Test("magpie-owned servers carry the library warning, others do not")
+    func magpieWarning() throws {
+        let tree = try TempTree()
+        let (home, _) = try fixture(tree)
+        try tree.executable(
+            "bin/magpie",
+            contents: """
+                #!/bin/sh
+                if [ "$*" = "library mcp show rex" ]; then exit 0; fi
+                exit 1
+                """)
+        let env = CLIRunner.fixtureEnvironment(home: home, path: tree.path + "/bin:/usr/bin:/bin")
+
+        let result = try CLIRunner.run(
+            ["mcp", "disable", "--match", "community-mcp"], environment: env, json: false)
+        #expect(result.exitCode == 0)
+        let text = String(bytes: result.stdout, encoding: .utf8) ?? ""
+        #expect(text.contains("rex comes from the magpie library"))
+        #expect(text.contains("magpie library mcp off rex"))
+
+        // A server magpie does not own gets no warning.
+        let other = try CLIRunner.run(
+            ["mcp", "disable", "other", "--host", "codex"], environment: env, json: false)
+        let otherText = String(bytes: other.stdout, encoding: .utf8) ?? ""
+        #expect(!otherText.contains("magpie library"))
+    }
+
     /// Every switchable host off, every other byte untouched.
     private func verifyDisabled(home: String, log: String, originals: [String: String]) throws {
         let gemini = try #require(

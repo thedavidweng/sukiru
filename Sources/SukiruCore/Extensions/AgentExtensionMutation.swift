@@ -109,10 +109,13 @@ enum AgentExtensionMutation {
 
     /// One edit command per file, ahead of host commands: each edit checks the bytes it was
     /// planned against, which a host command or an earlier edit would have changed.
+    static let editWarningSuffix = ". Only this documented entry changes; every other byte is kept."
+
     static func merged(_ commands: [BatchCommand]) throws -> [BatchCommand] {
         var paths: [String] = []
         var edits: [String: [AgentConfigEdit]] = [:]
         var intents: [String: [String]] = [:]
+        var warnings: [String: [String]] = [:]
         var others: [BatchCommand] = []
         for command in commands {
             guard case .editAgentConfig(let path, _, let encoded)? = command.fileOperation else {
@@ -123,16 +126,24 @@ enum AgentExtensionMutation {
             edits[path, default: []] += try JSONDecoder().decode(
                 [AgentConfigEdit].self, from: Data(encoded.utf8))
             intents[path, default: []].append(command.intent)
+            // Warnings beyond the canned edit warning (for example the magpie library
+            // notice) survive the merge; the canned part is regenerated from the intent.
+            let extra = (command.warning ?? "").replacingOccurrences(
+                of: command.intent + editWarningSuffix, with: ""
+            )
+            .trimmingCharacters(in: .whitespaces)
+            if !extra.isEmpty { warnings[path, default: []].append(extra) }
         }
         return try paths.map { path in
             try editCommand(
                 path: path, edits: edits[path] ?? [],
-                intent: (intents[path] ?? []).joined(separator: "; "))
+                intent: (intents[path] ?? []).joined(separator: "; "),
+                warningExtras: warnings[path] ?? [])
         } + others
     }
 
     static func editCommand(
-        path: String, edits: [AgentConfigEdit], intent: String
+        path: String, edits: [AgentConfigEdit], intent: String, warningExtras: [String] = []
     ) throws -> BatchCommand {
         let data = FileManager.default.contents(atPath: path)
         let hash = data.map(HookInventoryReader.hash) ?? HookFilePrecondition.absent
@@ -150,7 +161,8 @@ enum AgentExtensionMutation {
         return BatchCommand(
             argv: argv, displayString: intent, owningCLI: .file, intent: intent,
             dangerFlags: [.directFileOperation],
-            warning: intent + ". Only this documented entry changes; every other byte is kept.",
+            warning: intent + editWarningSuffix
+                + (warningExtras.isEmpty ? "" : " " + warningExtras.joined(separator: " ")),
             captureRoots: [path],
             hookPreconditions: [HookFilePrecondition(path: path, contentHash: hash)])
     }

@@ -166,10 +166,18 @@ public struct HookCleanupPlanner: Sendable {
         _ changes: [ExtensionChange], instructions: inout [String]
     ) throws -> [BatchCommand] {
         let routes = AgentExtensionRoutes(environment: environment)
+        let magpie = MagpieLibraryProbe(environment: environment)
+        let names = Set(changes.filter { $0.item.category == .mcpServer }.map(\.item.name))
+        let magpieOwned = names.filter { magpie.owns($0) }
         var routed: [BatchCommand] = []
         for change in changes {
             switch try routes.route(change.item, change.action) {
-            case .commands(let next): routed += next
+            case .commands(let next):
+                routed += next.map {
+                    magpieOwned.contains(change.item.name)
+                        ? $0.addingWarning(MagpieLibraryProbe.warning(for: change.item.name))
+                        : $0
+                }
             case .instructions(let text): instructions.append(change.item.name + ": " + text)
             }
         }
