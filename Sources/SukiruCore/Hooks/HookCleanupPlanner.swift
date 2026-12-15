@@ -178,7 +178,11 @@ public struct HookCleanupPlanner: Sendable {
                         ? $0.addingWarning(MagpieLibraryProbe.warning(for: change.item.name))
                         : $0
                 }
-            case .instructions(let text): instructions.append(change.item.name + ": " + text)
+            case .instructions(let text):
+                let magpieNote =
+                    magpieOwned.contains(change.item.name)
+                    ? " " + MagpieLibraryProbe.warning(for: change.item.name) : ""
+                instructions.append(change.item.name + ": " + text + magpieNote)
             }
         }
         return try AgentExtensionMutation.merged(routed)
