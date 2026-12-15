@@ -7,6 +7,8 @@ extension AppState {
         case hooks
         /// One host's auto-loaded extension files (`hookState.extensionHost`).
         case extensions
+        /// Every MCP server across all hosts, grouped by server name.
+        case mcpServers
         case health
         case pending
         case snapshots

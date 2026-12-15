@@ -50,6 +50,13 @@ struct AgentExtensionRoutes {
         }
     }
 
+    /// Whether any documented route (host CLI or file edit) can perform the action at all.
+    /// Zed's read-only JSONC blocks even removal; switching needs the host's switch.
+    static func supports(_ item: AgentExtension, _ action: ExtensionAction) -> Bool {
+        if item.host == .zed, item.category == .mcpServer { return false }
+        return action == .remove || toggleLimit(item) == nil
+    }
+
     // MARK: - categories
 
     private func autoloaded(_ item: AgentExtension, _ action: ExtensionAction) throws -> Route {

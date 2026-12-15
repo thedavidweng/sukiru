@@ -98,6 +98,11 @@ public struct HookCleanupPlanner: Sendable {
         AgentExtensionRoutes.toggleLimit(item)
     }
 
+    /// Whether any documented route can perform the action, without probing a CLI.
+    public static func supports(_ item: AgentExtension, action: ExtensionAction) -> Bool {
+        AgentExtensionRoutes.supports(item, action)
+    }
+
     /// Whether a producer's application or executable is on disk; absent producers' leftovers
     /// can be cleaned up without the producer recreating them.
     public func producerInstalled(_ producer: String) -> Bool {

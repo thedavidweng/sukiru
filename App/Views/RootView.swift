@@ -76,6 +76,8 @@ struct RootView: View {
             HookLibraryView()
         case .extensions:
             ExtensionLibraryView()
+        case .mcpServers:
+            MCPServersView()
         case .health:
             HealthView()
                 .navigationTitle("Health")
@@ -102,6 +104,8 @@ struct RootView: View {
             HookDetailView()
         case .extensions:
             ExtensionDetailView()
+        case .mcpServers:
+            DetailPlaceholderView()
         case .snapshots:
             // Post-run diff / itemized rollback record.
             SnapshotsDetailView()

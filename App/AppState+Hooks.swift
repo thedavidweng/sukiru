@@ -129,6 +129,25 @@ extension AppState {
             .flatMap { ExtensionAction(rawValue: String($0.request.action.prefix { $0 != "-" })) }
     }
 
+    /// Every user MCP server across all hosts, for the all-agents MCP surface.
+    var mcpServers: [AgentExtension] {
+        (report?.extensionInventory?.extensions ?? []).filter { $0.category == .mcpServer }
+    }
+
+    var mcpServerCount: Int { mcpServers.count }
+
+    /// Queues one action for every group member whose host documents a route for
+    /// it, then opens Pending Changes so the batch is reviewed before it runs.
+    func queueExtensionGroup(_ members: [AgentExtension], action: ExtensionAction) {
+        for item in members where HookCleanupPlanner.supports(item, action: action) {
+            let alreadyOff = action == .disable && item.enabled == false
+            let alreadyOn = action == .enable && item.enabled == true
+            if alreadyOff || alreadyOn { continue }
+            queueExtension(item, action: action)
+        }
+        surface = .pending
+    }
+
     func queueExtension(_ item: AgentExtension, action: ExtensionAction = .remove) {
         let change = HookQueuedChange(
             request: HookCleanupRequest(
