@@ -170,7 +170,7 @@ struct MutationOptions {
 
     func apply(
         _ batch: CommandBatch?, report: ScanReport, environment: SukiruEnvironment,
-        output: OutputOptions
+        output: OutputOptions, deletionOnlyDanger: Bool = false
     ) throws {
         guard let batch else {
             try output.render(Optional<CommandBatch>.none, lines: ["No applicable changes."])
@@ -181,7 +181,13 @@ struct MutationOptions {
             return
         }
         if !output.json { print(batch.reviewLines.joined(separator: "\n")) }
-        try confirm(dangerous: batch.commands.contains { !$0.dangerFlags.isEmpty })
+        // `sukiru mcp` snapshots every edited file byte for byte, so only a host
+        // command's deletion (beyond file rollback) needs separate acknowledgement.
+        let dangerous =
+            deletionOnlyDanger
+            ? batch.commands.contains { $0.dangerFlags.contains(.dangerousDeletion) }
+            : batch.commands.contains { !$0.dangerFlags.isEmpty }
+        try confirm(dangerous: dangerous)
         let result: ExecutionResult
         do {
             result = try CLIExecutor(

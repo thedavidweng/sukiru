@@ -136,119 +136,6 @@ struct AgentExtensionRoutes {
         }
     }
 
-    private func mcpServer(_ item: AgentExtension, _ action: ExtensionAction) throws -> Route {
-        let cli = mcpCLI(item, action)
-        if let cli {
-            let command =
-                [.antigravity, .copilot].contains(item.host)
-                ? native(item, cli, help: 2, verb: action.rawValue)
-                : native(item, cli, help: 3)
-            if let command { return .commands([command]) }
-        }
-        // A file edit creates missing parents, so a server removed since the scan would return.
-        let current = FileManager.default.contents(atPath: item.path).map(HookInventoryReader.hash)
-        guard current == item.contentHash else {
-            throw HookError(item.path + " changed since the scan; rescan and replan")
-        }
-        if let target = try mcpEdits(item, action) {
-            return .commands([try edit(item, path: target.path, target.edits, action)])
-        }
-        let hint =
-            "Install the \(item.host.rawValue) CLI, then run `\((cli ?? []).joined(separator: " "))`."
-        return .instructions(Self.toggleLimit(item) ?? hint)
-    }
-
-    private func mcpCLI(_ item: AgentExtension, _ action: ExtensionAction) -> [String]? {
-        let remove = action == .remove
-        return switch item.host {
-        case .claude, .openclaude:
-            remove ? [item.host.rawValue, "mcp", "remove", item.name, "--scope", "user"] : nil
-        case .codex, .hermes:
-            remove ? [item.host.rawValue, "mcp", "remove", item.name] : nil
-        case .gemini: ["gemini", "mcp", action.rawValue, item.name]
-        case .antigravity: ["agy", "mcp", action.rawValue, item.name]
-        case .copilot: ["copilot", "mcp", action.rawValue, item.name]
-        case .droid: remove ? ["droid", "mcp", "remove", item.name] : nil
-        case .grok: ["grok", "mcp", action.rawValue, item.name]
-        case .devin: ["devin", "mcp", action.rawValue, item.name, "--scope", "user"]
-        case .cursor: remove ? nil : ["cursor-agent", "mcp", action.rawValue, item.name]
-        default: nil
-        }
-    }
-
-    /// The documented file edit and the file it applies to (Copilot's switch lives in its
-    /// settings.json, beside the declaring file), or nil when the host documents no edit.
-    private func mcpEdits(
-        _ item: AgentExtension, _ action: ExtensionAction
-    ) throws -> (path: String, edits: [AgentConfigEdit])? {
-        // Amp's key is the literal flat string "amp.mcpServers"; every other key is a path.
-        let scope = item.scopeName ?? "mcpServers"
-        let keys =
-            (item.host == .amp ? [scope] : scope.split(separator: ".").map(String.init))
-            + [item.name]
-        let remove = action == .remove
-        let disable = action == .disable
-        let removal: (path: String, edits: [AgentConfigEdit]) = (
-            item.path, [.jsonMember(keys: keys, value: nil)]
-        )
-        switch item.host {
-        case .codex, .grok:
-            return (
-                item.path,
-                remove
-                    ? [.tomlRemove(server: item.name)]
-                    : [.tomlEnabled(server: item.name, value: !disable)]
-            )
-        case .hermes:
-            return (
-                item.path,
-                remove
-                    ? [.yamlRemove(keys: keys)]
-                    : [.yamlBool(keys: keys + ["enabled"], value: !disable)]
-            )
-        case .gemini:
-            return (
-                item.path,
-                remove
-                    ? [.jsonMember(keys: keys, value: nil)]
-                    : [.jsonItem(keys: ["mcp", "excluded"], item: item.name, present: disable)]
-            )
-        case .antigravity, .droid:
-            return (
-                item.path,
-                [
-                    .jsonMember(
-                        keys: remove ? keys : keys + ["disabled"],
-                        value: disable ? .bool(true) : nil)
-                ]
-            )
-        case .muse, .omp, .opencode:
-            return (
-                item.path,
-                [
-                    .jsonMember(
-                        keys: remove ? keys : keys + ["enabled"],
-                        value: disable ? .bool(false) : nil)
-                ]
-            )
-        case .copilot:
-            if remove { return removal }
-            let settings =
-                URL(fileURLWithPath: item.path).deletingLastPathComponent().path
-                + "/settings.json"
-            return (
-                settings,
-                [.jsonItem(keys: ["disabledMcpServers"], item: item.name, present: disable)]
-            )
-        case .claude, .openclaude, .cursor, .devin, .amp, .claudeDesktop:
-            return remove ? removal : nil
-        case .zed:
-            return nil
-        default:
-            throw HookError("No MCP route for " + item.host.rawValue)
-        }
-    }
-
     // MARK: - commands
 
     private func nativeOrHint(_ item: AgentExtension, _ argv: [String], help: Int) -> Route {
@@ -310,6 +197,117 @@ struct AgentExtensionRoutes {
             path: path, edits: edits,
             intent: "\(action.rawValue.capitalized) \(item.name) in \(path)")
     }
+}
+
+// MARK: - MCP servers
+
+extension AgentExtensionRoutes {
+
+    private func mcpServer(_ item: AgentExtension, _ action: ExtensionAction) throws -> Route {
+        let cli = mcpCLI(item, action)
+        if let cli {
+            let command =
+                [.antigravity, .copilot].contains(item.host)
+                ? native(item, cli, help: 2, verb: action.rawValue)
+                : native(item, cli, help: 3)
+            if let command { return .commands([command]) }
+        }
+        // A file edit creates missing parents, so a server removed since the scan would return.
+        let current = FileManager.default.contents(atPath: item.path).map(HookInventoryReader.hash)
+        guard current == item.contentHash else {
+            throw HookError(item.path + " changed since the scan; rescan and replan")
+        }
+        if let target = try mcpEdits(item, action) {
+            return .commands([try edit(item, path: target.path, target.edits, action)])
+        }
+        let hint =
+            "Install the \(item.host.rawValue) CLI, then run `\((cli ?? []).joined(separator: " "))`."
+        return .instructions(Self.toggleLimit(item) ?? hint)
+    }
+
+    private func mcpCLI(_ item: AgentExtension, _ action: ExtensionAction) -> [String]? {
+        let remove = action == .remove
+        return switch item.host {
+        case .claude, .openclaude:
+            remove ? [item.host.rawValue, "mcp", "remove", item.name, "--scope", "user"] : nil
+        case .codex, .hermes:
+            remove ? [item.host.rawValue, "mcp", "remove", item.name] : nil
+        case .gemini: ["gemini", "mcp", action.rawValue, item.name]
+        case .antigravity: ["agy", "mcp", action.rawValue, item.name]
+        case .copilot: ["copilot", "mcp", action.rawValue, item.name]
+        case .droid: remove ? ["droid", "mcp", "remove", item.name] : nil
+        case .grok: ["grok", "mcp", action.rawValue, item.name]
+        case .devin: ["devin", "mcp", action.rawValue, item.name, "--scope", "user"]
+        case .cursor: remove ? nil : ["cursor-agent", "mcp", action.rawValue, item.name]
+        default: nil
+        }
+    }
+
+    /// The documented file edit and the file it applies to (Copilot's switch lives in its
+    /// settings.json, beside the declaring file), or nil when the host documents no edit.
+    private func mcpEdits(
+        _ item: AgentExtension, _ action: ExtensionAction
+    ) throws -> (path: String, edits: [AgentConfigEdit])? {
+        // Amp's key is the literal flat string "amp.mcpServers"; every other key is a path.
+        let scope = item.scopeName ?? "mcpServers"
+        let keys =
+            (item.host == .amp ? [scope] : scope.split(separator: ".").map(String.init))
+            + [item.name]
+        if item.host == .copilot { return copilotEdits(item, keys: keys, action: action) }
+        guard let edits = try mcpEditCases(item, keys: keys, action: action) else { return nil }
+        return (item.path, edits)
+    }
+
+    private func copilotEdits(
+        _ item: AgentExtension, keys: [String], action: ExtensionAction
+    ) -> (path: String, edits: [AgentConfigEdit]) {
+        if action == .remove { return (item.path, [.jsonMember(keys: keys, value: nil)]) }
+        let settings =
+            URL(fileURLWithPath: item.path).deletingLastPathComponent().path + "/settings.json"
+        return (
+            settings,
+            [.jsonItem(keys: ["disabledMcpServers"], item: item.name, present: action == .disable)]
+        )
+    }
+
+    /// Edits applying to the declaring file itself; nil where the host documents no edit.
+    private func mcpEditCases(
+        _ item: AgentExtension, keys: [String], action: ExtensionAction
+    ) throws -> [AgentConfigEdit]? {
+        let remove = action == .remove
+        let disable = action == .disable
+        let removal: [AgentConfigEdit] = [.jsonMember(keys: keys, value: nil)]
+        switch item.host {
+        case .codex, .grok:
+            return remove
+                ? [.tomlRemove(server: item.name)]
+                : [.tomlEnabled(server: item.name, value: !disable)]
+        case .hermes:
+            return remove
+                ? [.yamlRemove(keys: keys)] : [.yamlBool(keys: keys + ["enabled"], value: !disable)]
+        case .gemini:
+            return remove
+                ? removal
+                : [.jsonItem(keys: ["mcp", "excluded"], item: item.name, present: disable)]
+        case .antigravity, .droid:
+            return [
+                .jsonMember(
+                    keys: remove ? keys : keys + ["disabled"], value: disable ? .bool(true) : nil)
+            ]
+        case .muse, .omp, .opencode:
+            return [
+                .jsonMember(
+                    keys: remove ? keys : keys + ["enabled"], value: disable ? .bool(false) : nil)
+            ]
+        case .claude, .openclaude, .cursor, .devin, .amp, .claudeDesktop:
+            return remove ? removal : nil
+        case .zed:
+            return nil
+        default:
+            throw HookError("No MCP route for " + item.host.rawValue)
+        }
+    }
+
 }
 
 extension AgentExtensionRoutes {

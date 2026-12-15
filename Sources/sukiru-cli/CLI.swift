@@ -61,7 +61,7 @@ struct CLICommand: Sendable {
 enum CLI {
     static let commands =
         [doctorCommand, storageCommand] + rootCommands + skillCommands + pluginCommands
-        + hookCommands
+        + hookCommands + mcpCommands
         + batchCommands + historyCommands + discoveryCommands
     static let builtIns = [
         CLIOption("help", takesValue: false, help: "Show help information."),
