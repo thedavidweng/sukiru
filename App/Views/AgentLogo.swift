@@ -49,6 +49,8 @@ struct AgentLogo: View {
             return "agent-qoder"
         case "antigravity-cli":
             return "agent-antigravity"
+        case "claude-desktop":
+            return "agent-claude-code"
         case "trae-cn":
             return "agent-trae"
         case "zenflow":

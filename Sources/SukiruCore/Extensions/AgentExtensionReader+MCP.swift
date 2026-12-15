@@ -2,7 +2,7 @@ import Foundation
 
 /// User-scope MCP server declarations, read from each host's documented configuration file.
 extension AgentExtensionReader {
-    enum MCPFormat { case json, toml, yaml }
+    enum MCPFormat { case json, jsonc, toml, yaml }
 
     /// How a host records that one server is off.
     enum MCPSwitch {
@@ -14,6 +14,8 @@ extension AgentExtensionReader {
         case disabledKey
         /// Gemini CLI's \`mcp.excluded\` name list.
         case excludedList
+        /// Copilot CLI's \`disabledMcpServers\` name list in the sibling settings.json.
+        case settingsDisabledList
     }
 
     struct MCPSource {
@@ -62,8 +64,19 @@ extension AgentExtensionReader {
                 toggle: .enabledKey),
             MCPSource(
                 .hermes, hermesHome + "/config.yaml", key: "mcp_servers", format: .yaml,
-                toggle: .enabledKey)
+                toggle: .enabledKey),
+            MCPSource(.copilot, copilotHome + "/mcp-config.json", toggle: .settingsDisabledList),
+            MCPSource(
+                .zed, configHome + "/zed/settings.json", key: "context_servers", format: .jsonc),
+            MCPSource(.amp, configHome + "/amp/settings.json", key: "amp.mcpServers"),
+            MCPSource(
+                .claudeDesktop,
+                home + "/Library/Application Support/Claude/claude_desktop_config.json")
         ]
+    }
+
+    var copilotHome: String {
+        environment.externalValue(for: "COPILOT_HOME") ?? environment.home + "/.copilot"
     }
 
     func mcpServers() -> [AgentExtension] {
@@ -75,6 +88,12 @@ extension AgentExtensionReader {
             guard seen.insert(identity).inserted else { return [] }
             let excluded = Set(file.strings(at: ["mcp", "excluded"]))
             let persisted = source.toggle == .excludedList ? geminiEnablement() : [:]
+            let settingsDisabled =
+                source.toggle == .settingsDisabledList
+                ? Set(
+                    HostConfigFile.jsonc(copilotHome + "/settings.json")?
+                        .strings(at: ["disabledMcpServers"]) ?? [])
+                : []
             return (file.value(at: [source.key])?.objectValue ?? [:]).sorted { $0.key < $1.key }
                 .map { name, server in
                     let enabled: Bool? =
@@ -82,6 +101,7 @@ extension AgentExtensionReader {
                         case .none: nil
                         case .enabledKey: server["enabled"]?.boolValue ?? true
                         case .disabledKey: !(server["disabled"]?.boolValue ?? false)
+                        case .settingsDisabledList: !settingsDisabled.contains(name)
                         case .excludedList:
                             !excluded.contains(name)
                                 && persisted[name.lowercased()]?["enabled"]?.boolValue != false
@@ -103,6 +123,7 @@ extension AgentExtensionReader {
     static func read(_ source: MCPSource) -> HostConfigFile? {
         switch source.format {
         case .json: return HostConfigFile.json(source.path)
+        case .jsonc: return HostConfigFile.jsonc(source.path)
         case .yaml: return HostConfigFile.yaml(source.path)
         case .toml:
             guard let data = FileManager.default.contents(atPath: source.path),

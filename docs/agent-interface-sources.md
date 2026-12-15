@@ -66,6 +66,10 @@ Sukiru tries the host's command first, when its CLI is on `PATH` and
 | Kiro | Hook on/off | none | hook file `hooks[].enabled` | [Hooks](https://kiro.dev/docs/hooks/) | 2026-10-30 (docs only) |
 | Qwen Code | `disableAllHooks` | none | `~/.qwen/settings.json` `disableAllHooks` | [Hooks](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) | 2026-10-30 (docs only) |
 | GitHub Copilot CLI | `disableAllHooks` | none | `~/.copilot/hooks/*.json` `disableAllHooks` | [Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference) | 2026-10-30 (docs only) |
+| GitHub Copilot CLI | MCP server remove, on/off | `copilot mcp remove\|disable\|enable <name>` | `<COPILOT_HOME or ~/.copilot>/mcp-config.json` `mcpServers` (removal); `settings.json` `disabledMcpServers` name list (on/off) | [CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [Configuration directory](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference) | 2026-12-15 (docs only) |
+| Claude Desktop | MCP server remove | none | `~/Library/Application Support/Claude/claude_desktop_config.json` `mcpServers`; no per-server switch | [Connect to local MCP servers](https://modelcontextprotocol.io/docs/draft/develop/connect-local-servers) | 2026-12-15 (docs only) |
+| Zed | MCP server (read only) | none | `~/.config/zed/settings.json` `context_servers`; JSONC, edited in Zed | [MCP](https://zed.dev/docs/ai/mcp), [Agent settings](https://zed.dev/docs/ai/agent-settings) | 2026-12-15 (docs only) |
+| Amp | MCP server remove | none | `~/.config/amp/settings.json` literal `"amp.mcpServers"` key; no per-server switch | [MCP](https://ampcode.com/docs/customize/mcp), [Configuration](https://ampcode.com/docs/cli/settings) | 2026-12-15 (docs only) |
 
 "Docs only" means the CLI was not installed when the row was checked; Sukiru follows the
 documentation and its tests use fixtures.

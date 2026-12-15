@@ -21,6 +21,7 @@ extension ExtensionHost {
         if let hook = HookHost(rawValue: rawValue) { return hook.displayName }
         switch self {
         case .omp: return "oh-my-pi"
+        case .claudeDesktop: return "Claude Desktop"
         default: return HostTable.host(id: agentID)?.displayName ?? rawValue
         }
     }

@@ -21,6 +21,9 @@ public enum ExtensionHost: String, Codable, CaseIterable, Sendable {
     case muse
     case gemini
     case grok
+    case copilot
+    case zed
+    case claudeDesktop = "claude-desktop"
 
     /// The host table id, for agent artwork.
     public var agentID: String {
@@ -33,10 +36,12 @@ public enum ExtensionHost: String, Codable, CaseIterable, Sendable {
         switch self {
         case .pi: [.package, .autoloaded]
         case .omp, .opencode, .hermes: [.autoloaded, .mcpServer]
-        case .amp: [.autoloaded]
+        case .amp: [.autoloaded, .mcpServer]
         case .dsh: [.package]
         case .openclaude, .devin: [.plugin, .mcpServer]
-        case .claude, .codex, .cursor, .antigravity, .droid, .muse, .gemini, .grok: [.mcpServer]
+        case .claude, .codex, .cursor, .antigravity, .droid, .muse, .gemini, .grok,
+            .copilot, .zed, .claudeDesktop:
+            [.mcpServer]
         }
     }
 }
