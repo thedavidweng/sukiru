@@ -67,7 +67,9 @@ struct ExtensionLibraryView: View {
                         HStack {
                             Text(verbatim: item.name).fontWeight(.semibold)
                             Spacer()
-                            if item.enabled == false {
+                            if state.isMCPLeftover(item) {
+                                Text("Not installed").foregroundStyle(.secondary)
+                            } else if item.enabled == false {
                                 Text("Disabled").foregroundStyle(.secondary)
                             }
                             if let action = state.queuedExtensionAction(item) {
@@ -93,11 +95,19 @@ struct ExtensionDetailView: View {
 
     var body: some View {
         if let item = state.selectedExtension {
+            let leftover = state.isMCPLeftover(item)
+            let canRemove = HookCleanupPlanner.supports(item, action: .remove)
             Form {
                 Section {
                     LabeledContent("Host", value: item.host.displayName)
                     LabeledContent("Name", value: item.name)
-                    LabeledContent("Status") { Text(item.statusTitle) }
+                    LabeledContent("Status") {
+                        if leftover {
+                            Text("Not installed")
+                        } else {
+                            Text(item.statusTitle)
+                        }
+                    }
                     LabeledContent("Kind") { Text(item.kind.title) }
                     if let scope = item.scopeName, item.category != .mcpServer {
                         LabeledContent("Declared In", value: scope)
@@ -121,37 +131,55 @@ struct ExtensionDetailView: View {
                     Button("Show in Finder") { state.revealInFinder([item.path]) }
                         .accessibilityIdentifier("sukiru.extensions.reveal")
                         .help("Reveal the entry without running it")
-                    if let limit = item.toggleLimit {
-                        Text(verbatim: limit).font(.callout).foregroundStyle(.secondary)
-                    } else {
-                        if item.enabled != false {
-                            Button("Queue Disable") { state.queueExtension(item, action: .disable) }
+                    if !leftover {
+                        if let limit = item.toggleLimit {
+                            Text(verbatim: limit).font(.callout).foregroundStyle(.secondary)
+                        } else {
+                            if item.enabled != false {
+                                Button("Queue Disable") {
+                                    state.queueExtension(item, action: .disable)
+                                }
                                 .disabled(state.batchMutationInFlight)
                                 .accessibilityIdentifier("sukiru.extensions.disable")
                                 .help(
                                     "Queue the host's command or documented switch that turns this off"
                                 )
-                        }
-                        if item.enabled != true {
-                            Button("Queue Enable") { state.queueExtension(item, action: .enable) }
+                            }
+                            if item.enabled != true {
+                                Button("Queue Enable") {
+                                    state.queueExtension(item, action: .enable)
+                                }
                                 .disabled(state.batchMutationInFlight)
                                 .accessibilityIdentifier("sukiru.extensions.enable")
                                 .help(
                                     "Queue the host's command or documented switch that turns this on"
                                 )
+                            }
                         }
                     }
-                    Button("Queue Removal", role: .destructive) { state.queueExtension(item) }
+                    if !leftover || canRemove {
+                        Button(leftover ? "Queue Cleanup" : "Queue Removal", role: .destructive) {
+                            state.queueExtension(item)
+                        }
                         .disabled(state.batchMutationInFlight)
                         .accessibilityIdentifier("sukiru.extensions.remove")
                         .help("Queue this exact entry for reviewed, snapshot-protected removal")
-                    if state.producerLeftovers.contains(where: { $0.producer == item.producer }) {
-                        Button("Queue Source App Leftovers", role: .destructive) {
-                            state.queueHookProducer(item.producer, disable: false)
+                    }
+                    if leftover, !canRemove, let limit = item.toggleLimit {
+                        Text(verbatim: limit).font(.callout).foregroundStyle(.secondary)
+                    }
+                    if !leftover {
+                        let producerLeftover = state.producerLeftovers.contains {
+                            $0.producer == item.producer
                         }
-                        .disabled(state.batchMutationInFlight)
-                        .accessibilityIdentifier("sukiru.extensions.removeProducer")
-                        .help("Review every hook, extension, and helper this app left behind")
+                        if producerLeftover {
+                            Button("Queue Source App Leftovers", role: .destructive) {
+                                state.queueHookProducer(item.producer, disable: false)
+                            }
+                            .disabled(state.batchMutationInFlight)
+                            .accessibilityIdentifier("sukiru.extensions.removeProducer")
+                            .help("Review every hook, extension, and helper this app left behind")
+                        }
                     }
                 }
             }

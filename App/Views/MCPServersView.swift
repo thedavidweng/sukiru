@@ -56,7 +56,8 @@ struct MCPServersView: View {
 
     /// The shared server name, how many agents declare it, and the group actions.
     private func header(_ group: (name: String, members: [AgentExtension])) -> some View {
-        HStack(spacing: 8) {
+        let leftovers = group.members.filter { state.isMCPLeftover($0) }
+        return HStack(spacing: 8) {
             Text(verbatim: group.name).lineLimit(1)
             Text(group.members.count, format: .number)
                 .monospacedDigit().foregroundStyle(.secondary)
@@ -65,7 +66,14 @@ struct MCPServersView: View {
                 state.queueExtensionGroup(group.members, action: .disable)
             }
             .axButtonToken("sukiru.mcpServers.disableAll.\(group.name)")
-            .help("Queue the documented switch in every agent that has one, then review")
+            .help("Queue the documented switch in every installed agent that has one, then review")
+            if !leftovers.isEmpty {
+                Button("Clean up leftovers") {
+                    state.queueExtensionGroup(leftovers, action: .remove)
+                }
+                .axButtonToken("sukiru.mcpServers.cleanLeftovers.\(group.name)")
+                .help("Queue removal of entries whose agents are not installed, then review")
+            }
             Button("Remove everywhere") {
                 state.queueExtensionGroup(group.members, action: .remove)
             }
@@ -76,11 +84,14 @@ struct MCPServersView: View {
     }
 
     private func row(_ item: AgentExtension) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let leftover = state.isMCPLeftover(item)
+        return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 HostLabel(name: item.host.displayName, agentID: item.host.agentID)
                 Spacer()
-                if item.enabled == false {
+                if leftover {
+                    Text("Not installed").foregroundStyle(.secondary)
+                } else if item.enabled == false {
                     Text("Disabled").foregroundStyle(.secondary)
                 }
                 if let action = state.queuedExtensionAction(item) {
@@ -91,7 +102,7 @@ struct MCPServersView: View {
                 Text(verbatim: detail)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            if let limit = item.toggleLimit {
+            if let limit = item.toggleLimit, !leftover {
                 Text(verbatim: limit).font(.caption).foregroundStyle(.secondary)
             }
         }

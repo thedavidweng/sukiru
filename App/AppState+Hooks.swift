@@ -118,6 +118,15 @@ extension AppState {
         }
     }
 
+    func extensionHostInstalled(_ host: ExtensionHost) -> Bool {
+        SidebarAgent.agent(id: host.agentID).map(isInstalled)
+            ?? detectedAgentIDs.contains(host.agentID)
+    }
+
+    func isMCPLeftover(_ item: AgentExtension) -> Bool {
+        item.category == .mcpServer && !extensionHostInstalled(item.host)
+    }
+
     var selectedExtension: AgentExtension? {
         extensions(for: hookState.extensionHost, mcp: hookState.showsMCP).first {
             $0.id == hookState.selectedExtensionID
@@ -139,7 +148,10 @@ extension AppState {
     /// Queues one action for every group member whose host documents a route for
     /// it, then opens Pending Changes so the batch is reviewed before it runs.
     func queueExtensionGroup(_ members: [AgentExtension], action: ExtensionAction) {
-        for item in members where HookCleanupPlanner.supports(item, action: action) {
+        for item in members {
+            guard HookCleanupPlanner.supports(item, action: action),
+                action == .remove || !isMCPLeftover(item)
+            else { continue }
             let alreadyOff = action == .disable && item.enabled == false
             let alreadyOn = action == .enable && item.enabled == true
             if alreadyOff || alreadyOn { continue }
