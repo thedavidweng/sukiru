@@ -160,9 +160,8 @@ extension AppState {
             let alreadyOn = action == .enable && item.enabled == true
             if alreadyOff || alreadyOn {
                 // An opposing toggle queued earlier would undo the requested state.
-                if let pending = queuedExtensionAction(item), pending != action,
-                    pending != .remove
-                {
+                let pending = queuedExtensionAction(item)
+                if pending != nil, pending != action, pending != .remove {
                     hookState.queue.removeAll { $0.id == "extension:" + item.id }
                     queued = true
                 }

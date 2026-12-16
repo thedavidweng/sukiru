@@ -172,9 +172,7 @@ public struct HookCleanupPlanner: Sendable {
         let library = hasMCP ? magpie.libraryServers() : [:]
         var routed: [BatchCommand] = []
         for change in changes {
-            let removedHosts = Set(
-                changes.filter { $0.action == .remove && $0.item.name == change.item.name }
-                    .map(\.item.host))
+            let removedHosts = Self.removedHosts(of: change.item.name, in: changes)
             let note = MagpieLibraryProbe.hint(
                 for: change.item, action: change.action, targets: library[change.item.name],
                 installed: detector.installed(change.item.host), removedHosts: removedHosts)
@@ -189,6 +187,13 @@ public struct HookCleanupPlanner: Sendable {
             }
         }
         return try AgentExtensionMutation.merged(routed)
+    }
+
+    /// Hosts whose entries of the named server the same batch removes.
+    private static func removedHosts(
+        of name: String, in changes: [ExtensionChange]
+    ) -> Set<ExtensionHost> {
+        Set(changes.filter { $0.action == .remove && $0.item.name == name }.map(\.item.host))
     }
 
     /// Gemini keeps hooks and MCP servers in one settings.json. A hook removal rewrites the
