@@ -23,7 +23,8 @@ struct MCPServersView: View {
     }
 
     var body: some View {
-        List {
+        @Bindable var state = state
+        List(selection: $state.hookState.selectedExtensionID) {
             ForEach(groups, id: \.name) { group in
                 Section {
                     ForEach(group.members) { item in
@@ -125,6 +126,7 @@ struct MCPServersView: View {
                 Text(verbatim: limit).font(.caption).foregroundStyle(.secondary)
             }
         }
+        .tag(item.id)
         .accessibilityIdentifier("sukiru.mcpServers.row.\(item.id)")
     }
 }

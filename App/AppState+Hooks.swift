@@ -128,7 +128,10 @@ extension AppState {
     }
 
     var selectedExtension: AgentExtension? {
-        extensions(for: hookState.extensionHost, mcp: hookState.showsMCP).first {
+        if surface == .mcpServers {
+            return mcpServers.first { $0.id == hookState.selectedExtensionID }
+        }
+        return extensions(for: hookState.extensionHost, mcp: hookState.showsMCP).first {
             $0.id == hookState.selectedExtensionID
         }
     }

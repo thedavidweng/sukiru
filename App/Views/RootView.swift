@@ -105,7 +105,7 @@ struct RootView: View {
         case .extensions:
             ExtensionDetailView()
         case .mcpServers:
-            DetailPlaceholderView()
+            ExtensionDetailView()
         case .snapshots:
             // Post-run diff / itemized rollback record.
             SnapshotsDetailView()
