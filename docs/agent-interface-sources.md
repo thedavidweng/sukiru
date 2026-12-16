@@ -1,6 +1,6 @@
 # Agent interface sources
 
-Version: 2026-11-05
+Version: 2026-12-15
 
 The version is the date of the most recent change to this file. Update it, and the row's
 Checked date, whenever a source is re-verified or a command or key changes.
@@ -19,6 +19,8 @@ Antigravity and Droid are covered in more detail in
 Sukiru tries the host's command first, when its CLI is on `PATH` and
 `<command> --help` lists the subcommand. Otherwise it edits the documented key
 (ADR-0014 rule 2), and if there is no such key it gives instructions instead.
+When the host itself is not installed, an MCP entry is a leftover: removal uses
+the documented file edit directly and never probes a leftover host command.
 
 ## Commands and keys
 
@@ -50,6 +52,7 @@ Sukiru tries the host's command first, when its CLI is on `PATH` and
 | Cursor | MCP server on/off, remove | `cursor-agent mcp disable\|enable <name>` | `~/.cursor/mcp.json` `mcpServers` (removal) | [CLI MCP](https://cursor.com/docs/cli/mcp) | 2026-10-30 (2026.10.22) |
 | Cursor | Marketplace add, update, remove | `agent plugin marketplace add <gitUrl> [--git-ref <ref>]\|update <nameOrUrl>\|remove <nameOrUrl>`; registration lookup `list --format json` | cached `marketplace.json` under `.cursor-plugin/`, `.claude-plugin/` or `.agents/plugins/` (read only) | [Plugins reference](https://cursor.com/docs/reference/plugins), installed operation help | 2026-11-02 (2026.10.22-27dcf5f; help and cached payload layouts) |
 | Cursor | Marketplace page (read only) | `agent plugin marketplace list --format json`; official catalog from `raw.githubusercontent.com` `cursor/plugins` | `~/.cursor/plugins/marketplaces/<host>/<path>/<commit>/` and `~/.cursor/plugins/cache/` (read only) | [Plugins reference](https://cursor.com/docs/reference/plugins), installed `list` help, [cursor/plugins](https://github.com/cursor/plugins) | 2026-11-02 (2026.10.22-27dcf5f; registrations, catalog entries and cache folders observed) |
+| Antigravity | MCP server remove, on/off | `agy mcp remove\|disable\|enable <name>` | `~/.gemini/config/mcp_config.json` `mcpServers.<name>.disabled`; legacy `~/.gemini/antigravity/mcp_config.json` is read as the same file when linked | [MCP](https://antigravity.google/docs/mcp/), `agy mcp --help`, [evidence](antigravity-plugin-interface-evidence.md#user-mcp-servers) | 2026-12-15 (1.5.31) |
 | Droid | Plugin install, update, uninstall | `droid plugin install\|update\|uninstall <plugin@marketplace> --scope user\|project` | `~/.factory/plugins/installed_plugins/*.json` (read only) | [Plugins](https://docs.factory.com/harness/plugins), `droid plugin --help` | 2026-10-31 (1.1.0) |
 | Droid | Plugin on/off | none | `enabledPlugins` in `~/.factory/settings.json` or `<project>/.factory/settings.json` | [Plugins](https://docs.factory.com/harness/plugins) | 2026-10-31 (1.1.0) |
 | Droid | Marketplace add, update, remove | `droid plugin marketplace add <source>\|update <name>\|remove <name>` | user `extraKnownMarketplaces`; a project declaration is removed from `<project>/.factory/settings.json`; registry `~/.factory/plugins/known_marketplaces/*.json` (read only) | [Plugins](https://docs.factory.com/harness/plugins), [Internal Plugin Marketplaces](https://docs.factory.com/enterprise/internal-plugin-marketplaces) | 2026-10-31 (1.1.0) |
@@ -65,6 +68,11 @@ Sukiru tries the host's command first, when its CLI is on `PATH` and
 | Kiro | Hook on/off | none | hook file `hooks[].enabled` | [Hooks](https://kiro.dev/docs/hooks/) | 2026-10-30 (docs only) |
 | Qwen Code | `disableAllHooks` | none | `~/.qwen/settings.json` `disableAllHooks` | [Hooks](https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/) | 2026-10-30 (docs only) |
 | GitHub Copilot CLI | `disableAllHooks` | none | `~/.copilot/hooks/*.json` `disableAllHooks` | [Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference) | 2026-10-30 (docs only) |
+| GitHub Copilot CLI | MCP server remove, on/off | `copilot mcp remove\|disable\|enable <name>` | `<COPILOT_HOME or ~/.copilot>/mcp-config.json` `mcpServers` (removal); `settings.json` `disabledMcpServers` name list (on/off) | [CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [Configuration directory](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference) | 2026-12-15 (docs only) |
+| Claude Desktop | MCP server remove | none | `~/Library/Application Support/Claude/claude_desktop_config.json` `mcpServers`; no per-server switch | [Connect to local MCP servers](https://modelcontextprotocol.io/docs/draft/develop/connect-local-servers) | 2026-12-15 (docs only) |
+| Zed | MCP server (read only) | none | `~/.config/zed/settings.json` `context_servers`; JSONC, edited in Zed | [MCP](https://zed.dev/docs/ai/mcp), [Agent settings](https://zed.dev/docs/ai/agent-settings) | 2026-12-15 (docs only) |
+| Amp | MCP server remove | none | `~/.config/amp/settings.json` literal `"amp.mcpServers"` key; no per-server switch | [MCP](https://ampcode.com/docs/customize/mcp), [Configuration](https://ampcode.com/docs/cli/settings) | 2026-12-15 (docs only) |
+| magpie | MCP library target probe | `magpie library` lists each library server's target agents in its `MCP servers` section (read-only probe; the planned change may warn about `magpie library mcp off` or `magpie library mcp agents`, never run by Sukiru) | none | `magpie library` output | 2026-12-15 |
 
 "Docs only" means the CLI was not installed when the row was checked; Sukiru follows the
 documentation and its tests use fixtures.
@@ -95,6 +103,7 @@ Tinycloud and Zenflow.
 | Autohand Code CLI | `autohand` | | | [CLI](https://autohand.ai/cli/), [npm autohand-cli](https://www.npmjs.com/package/autohand-cli) | 2026-10-31 (0.9.9) |
 | IBM Bob | `bob` | | | [npm @ibm/bob](https://www.npmjs.com/package/@ibm/bob) | 2026-10-31 (2.0.9) |
 | Claude Code | `claude` | Claude | | [Setup](https://code.claude.com/docs/en/setup), [Desktop: Claude Code is the Code tab](https://code.claude.com/docs/en/desktop), [Cask claude](https://formulae.brew.sh/cask/claude) | 2026-10-31 (2.1.316) |
+| Claude Desktop | | Claude | | [Desktop](https://code.claude.com/docs/en/desktop), [Cask claude](https://formulae.brew.sh/cask/claude) | 2026-12-15 |
 | Cline | `cline` | | `saoudrizwan.claude-dev` | [Installing Cline](https://docs.cline.bot/getting-started/installing-cline), [Marketplace](https://marketplace.visualstudio.com/items?itemName=saoudrizwan.claude-dev) | 2026-10-31 (3.0.74) |
 | CodeBuddy | `codebuddy` | CodeBuddy | | [CLI installation](https://www.codebuddy.ai/docs/cli/installation), [Cask codebuddy](https://formulae.brew.sh/cask/codebuddy) | 2026-10-31 (2.179.0) |
 | Codex | `codex` | Codex | | [CLI](https://learn.chatgpt.com/docs/codex/cli), [Cask codex-app](https://formulae.brew.sh/cask/codex-app) | 2026-10-31 (0.166.0) |

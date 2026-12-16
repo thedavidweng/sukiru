@@ -36,7 +36,21 @@ public struct AgentDoctor {
 
     public func inspect(_ inventory: ExtensionInventory) -> [DoctorFinding] {
         let reader = AgentExtensionReader(environment: environment)
+        let detector = HostDetector(environment: environment, fileSystem: DefaultFileSystemProbe())
         var findings: [DoctorFinding] = []
+        var leftovers: Set<String> = []
+        for item in inventory.extensions
+        where item.category == .mcpServer && detector.installed(item.host) == false {
+            leftovers.insert(item.id)
+            findings.append(
+                DoctorFinding(
+                    path: item.path, entry: item.name,
+                    reason:
+                        "\(item.host.displayName) is not installed; this MCP entry is a leftover",
+                    repair: item.host == .zed
+                        ? nil
+                        : HookCleanupRequest(action: "remove-extension", extensionID: item.id)))
+        }
         for source in reader.mcpSources() {
             let items = inventory.extensions.filter {
                 $0.category == .mcpServer && $0.path == source.path && $0.scopeName == source.key
@@ -44,6 +58,7 @@ public struct AgentDoctor {
             }
             guard !items.isEmpty, let file = AgentExtensionReader.read(source) else { continue }
             for item in items where item.contentHash == file.hash {
+                guard !leftovers.contains(item.id) else { continue }
                 guard let server = file.value(at: [source.key, item.name]),
                     server["url"] == nil, server["httpUrl"] == nil,
                     let command = server["command"]

@@ -64,4 +64,22 @@ struct AgentInstallationTests {
         #expect(viaApp.detector.installedAgentIDs().contains("antigravity"))
         #expect(viaApp.detector.launcherPresent("jazz") == nil)
     }
+
+    @Test("MCP host installation is true, false, or unknown from launcher probes")
+    func mcpHostInstallation() {
+        let missing = Rig(
+            vars: ["SUKIRU_HOME": "/h"], directories: ["/Applications/Claude.app"])
+        #expect(missing.detector.installed(.claudeDesktop) == false)
+        #expect(missing.detector.installed(.antigravity) == false)
+
+        let desktop = Rig(
+            vars: ["SUKIRU_HOME": "/h"], directories: ["/h/Applications/Claude.app"])
+        #expect(desktop.detector.installed(.claudeDesktop) == true)
+
+        let agyOnly = Rig(
+            vars: ["SUKIRU_HOME": "/h"], files: ["/h/.local/bin/agy"])
+        #expect(agyOnly.detector.installed(.antigravity) == true)
+
+        #expect(missing.detector.installed(.zed, launcherPresent: { _ in nil }) == nil)
+    }
 }

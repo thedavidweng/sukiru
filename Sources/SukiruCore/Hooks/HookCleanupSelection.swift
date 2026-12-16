@@ -113,3 +113,12 @@ extension HookCleanupPlanner {
         }
     }
 }
+
+extension HookCleanupPlanner {
+    /// Hosts whose entries of the named server the same batch removes.
+    static func removedHosts(
+        of name: String, in changes: [ExtensionChange]
+    ) -> Set<ExtensionHost> {
+        Set(changes.filter { $0.action == .remove && $0.item.name == name }.map(\.item.host))
+    }
+}

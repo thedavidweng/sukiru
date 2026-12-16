@@ -47,6 +47,20 @@ struct YAMLBlockEditor {
     mutating func remove(at keys: [String]) throws {
         guard let found = locate(keys) else { throw refuse(keys) }
         lines.removeSubrange(found.line..<blockEnd(found))
+        // A mapping left without entries would read back as null, not as an empty mapping.
+        if keys.count > 1, let parent = locate(Array(keys.dropLast())) {
+            let children = (parent.line + 1..<blockEnd(parent)).filter {
+                Self.content(lines[$0]) != nil
+            }
+            if children.isEmpty {
+                let line = lines[parent.line]
+                let body = HookTOMLDocument.withoutComment(line)
+                let comment = String(line.dropFirst(body.count))
+                let kept = comment.isEmpty ? "" : " " + comment
+                lines[parent.line] =
+                    String(repeating: " ", count: parent.indent) + parent.key + ": {}" + kept
+            }
+        }
         try verify(original.setting(keys, to: nil))
     }
 

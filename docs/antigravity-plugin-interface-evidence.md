@@ -241,6 +241,29 @@ configuration in native host workflows rather than synthesizing lifecycle
 commands or silently editing their source/config files.
 [Sidecar schema and lifecycle](https://antigravity.google/docs/sidecars/).
 
+## User MCP servers
+
+Verified 2026-12-15 against `agy` **1.5.31** with `HOME` pointed at a
+throwaway directory. `agy mcp --help` exits 0 and lists exactly `add`,
+`remove`, `list`, `enable`, and `disable` as subcommand lines. The help also
+invites `agy mcp <subcommand> --help`, but capability probing stays at the
+group help because a mutation subcommand's own help is not the stable list of
+supported verbs.
+
+The shared user file is `~/.gemini/config/mcp_config.json`:
+
+```json
+{"mcpServers":{"<name>":{"command":"...","args":[],"disabled":true}}}
+```
+
+Remote entries use `url`; `disabled: true` is the documented per-server switch
+and removing the key enables the server again. `agy mcp disable <name>` has no
+scope flags. Legacy `~/.gemini/antigravity/mcp_config.json` remains a discovery
+root because installations often carry it as a symlink to the shared file;
+readers must resolve symlinks and report the shared file only once.
+[MCP](https://antigravity.google/docs/mcp/),
+[settings](https://antigravity.google/docs/settings/).
+
 ## First-party App RPC (documented locally, not exercised)
 
 The bundled plugin skill documents a local Connect service at

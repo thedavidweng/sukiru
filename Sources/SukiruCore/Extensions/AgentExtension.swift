@@ -15,11 +15,15 @@ public enum ExtensionHost: String, Codable, CaseIterable, Sendable {
     case openclaude
     case codex
     case cursor
+    case antigravity
     case droid
     case devin
     case muse
     case gemini
     case grok
+    case copilot
+    case zed
+    case claudeDesktop = "claude-desktop"
 
     /// The host table id, for agent artwork.
     public var agentID: String {
@@ -27,15 +31,30 @@ public enum ExtensionHost: String, Codable, CaseIterable, Sendable {
         return HookHost(rawValue: rawValue)?.agentID ?? rawValue
     }
 
+    /// The user-facing agent name.
+    public var displayName: String {
+        switch self {
+        case .omp: "oh-my-pi"
+        case .hermes: "Hermes"
+        case .openclaude: "OpenClaude"
+        case .muse: "Muse"
+        case .dsh: "DeepSeek (dsh)"
+        case .claudeDesktop: "Claude Desktop"
+        default: HostTable.host(id: agentID)?.displayName ?? rawValue
+        }
+    }
+
     /// The categories this host can hold, in list order.
     public var categories: [ExtensionCategory] {
         switch self {
         case .pi: [.package, .autoloaded]
         case .omp, .opencode, .hermes: [.autoloaded, .mcpServer]
-        case .amp: [.autoloaded]
+        case .amp: [.autoloaded, .mcpServer]
         case .dsh: [.package]
         case .openclaude, .devin: [.plugin, .mcpServer]
-        case .claude, .codex, .cursor, .droid, .muse, .gemini, .grok: [.mcpServer]
+        case .claude, .codex, .cursor, .antigravity, .droid, .muse, .gemini, .grok,
+            .copilot, .zed, .claudeDesktop:
+            [.mcpServer]
         }
     }
 }

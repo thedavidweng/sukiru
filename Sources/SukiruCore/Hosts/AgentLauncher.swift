@@ -26,6 +26,7 @@ enum AgentLauncher {
         "autohand-code": Probe(commands: ["autohand"]),
         "bob": Probe(commands: ["bob"]),
         "claude-code": Probe(commands: ["claude"], apps: ["Claude"]),
+        "claude-desktop": Probe(apps: ["Claude"]),
         "cline": Probe(commands: ["cline"], extensions: ["saoudrizwan.claude-dev"]),
         "codebuddy": Probe(commands: ["codebuddy"], apps: ["CodeBuddy"]),
         "codex": Probe(commands: ["codex"], apps: ["Codex"]),

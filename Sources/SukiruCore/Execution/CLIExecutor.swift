@@ -184,21 +184,22 @@ public struct CLIExecutor: Sendable {
         try beforeFiles.write(to: snapshotDirectory, name: "before.json")
 
         let batchStart = Date()
-        let records = runCommands(
+        let execution = runCommands(
             batch.commands, bounds: workspaceBounds(batch: batch, report: report),
             recordDirectory: recordDirectory, onCommandStart: onCommandStart)
 
         let pending = try persistRecord(
             batch: batch, snapshotID: manifest.id, started: batchStart,
             outcome: ExecutionOutcome(
-                commands: records, diff: BatchDiff(entries: [], summary: []), affected: affected),
+                commands: execution.records, diff: BatchDiff(entries: [], summary: []),
+                affected: affected),
             recordDirectory: recordDirectory,
             fileEvidenceFailure: "Post-execution file evidence has not completed.")
         let record: ExecutionRecord
         do {
             record = try completePostExecution(
                 pending: pending, before: beforeFiles, manifest: manifest, report: report,
-                affected: affected)
+                plannedOutcomes: execution.plannedOutcomes)
         } catch let error as PostExecutionError { throw error } catch {
             throw PostExecutionError(record: pending, underlyingError: error)
         }
@@ -208,10 +209,11 @@ public struct CLIExecutor: Sendable {
     /// Command outcomes stay persisted even when evidence or the rescan fails.
     private func completePostExecution(
         pending: ExecutionRecord, before: RollbackFiles, manifest: SnapshotManifest,
-        report: ScanReport, affected: AffectedScope
+        report: ScanReport, plannedOutcomes: [String: PlannedFileOutcome]
     ) throws -> ExecutionRecord {
         let directory = HostPathResolver.join(
             SnapshotStore(environment: environment).snapshotsRoot(), manifest.id)
+        let affected = AffectedScope(workspaceIDs: pending.affectedWorkspaceIDs)
         let after: RollbackFiles
         do {
             after = try RollbackFiles.capture(roots: before.roots)
@@ -221,7 +223,8 @@ public struct CLIExecutor: Sendable {
                 diff: pending.diff, fileEvidenceFailure: String(describing: error))
             throw PostExecutionError(record: persisted, underlyingError: error)
         }
-        let fileDiff = before.diff(to: after)
+        let fileDiff = PlannedFileOutcome.filtering(
+            before.diff(to: after), after: after, outcomes: plannedOutcomes)
         _ = try pending.recordPostState(
             diff: fileDiff, scanFailure: "Post-execution scan has not completed.")
         let postReport: ScanReport
@@ -260,7 +263,8 @@ public struct CLIExecutor: Sendable {
     private func runCommands(
         _ commands: [BatchCommand], bounds: [String], recordDirectory: String,
         onCommandStart: (@Sendable (CommandStart) -> Void)?
-    ) -> [CommandExecution] {
+    ) -> (records: [CommandExecution], plannedOutcomes: [String: PlannedFileOutcome]) {
+        let plannedByCommand = PlannedFileOutcome.outcomes(for: commands)
         let violations = preflightFileOperations(commands, bounds: bounds)
         var halted = false
         var records: [CommandExecution] = []
@@ -288,7 +292,10 @@ public struct CLIExecutor: Sendable {
                 halted = true
             }
         }
-        return records
+        return (
+            records,
+            PlannedFileOutcome.successful(plannedByCommand, records: records)
+        )
     }
 
     /// Everything the post-run phase produces, bundled for the record.

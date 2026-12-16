@@ -107,6 +107,7 @@ public enum OwningCLI: String, Codable, Equatable, Sendable {
     case devin
     case grok
     case gemini
+    case copilot
 }
 
 /// Danger flags carried on batch commands.

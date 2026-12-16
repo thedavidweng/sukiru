@@ -98,6 +98,11 @@ public struct HookCleanupPlanner: Sendable {
         AgentExtensionRoutes.toggleLimit(item)
     }
 
+    /// Whether any documented route can perform the action, without probing a CLI.
+    public static func supports(_ item: AgentExtension, action: ExtensionAction) -> Bool {
+        AgentExtensionRoutes.supports(item, action)
+    }
+
     /// Whether a producer's application or executable is on disk; absent producers' leftovers
     /// can be cleaned up without the producer recreating them.
     public func producerInstalled(_ producer: String) -> Bool {
@@ -161,11 +166,24 @@ public struct HookCleanupPlanner: Sendable {
         _ changes: [ExtensionChange], instructions: inout [String]
     ) throws -> [BatchCommand] {
         let routes = AgentExtensionRoutes(environment: environment)
+        let magpie = MagpieLibraryProbe(environment: environment)
+        let detector = HostDetector(environment: environment, fileSystem: DefaultFileSystemProbe())
+        let hasMCP = changes.contains { $0.item.category == .mcpServer }
+        let library = hasMCP ? magpie.libraryServers() : [:]
         var routed: [BatchCommand] = []
         for change in changes {
+            let removedHosts = Self.removedHosts(of: change.item.name, in: changes)
+            let note = MagpieLibraryProbe.hint(
+                for: change.item, action: change.action, targets: library[change.item.name],
+                installed: detector.installed(change.item.host), removedHosts: removedHosts)
             switch try routes.route(change.item, change.action) {
-            case .commands(let next): routed += next
-            case .instructions(let text): instructions.append(change.item.name + ": " + text)
+            case .commands(let next):
+                routed += next.map { command in
+                    note.map(command.addingWarning) ?? command
+                }
+            case .instructions(let text):
+                instructions.append(
+                    change.item.name + ": " + text + (note.map { " " + $0 } ?? ""))
             }
         }
         return try AgentExtensionMutation.merged(routed)

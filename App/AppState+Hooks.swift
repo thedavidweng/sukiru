@@ -118,8 +118,20 @@ extension AppState {
         }
     }
 
+    func extensionHostInstalled(_ host: ExtensionHost) -> Bool {
+        SidebarAgent.agent(id: host.agentID).map(isInstalled)
+            ?? detectedAgentIDs.contains(host.agentID)
+    }
+
+    func isMCPLeftover(_ item: AgentExtension) -> Bool {
+        item.category == .mcpServer && !extensionHostInstalled(item.host)
+    }
+
     var selectedExtension: AgentExtension? {
-        extensions(for: hookState.extensionHost, mcp: hookState.showsMCP).first {
+        if surface == .mcpServers {
+            return mcpServers.first { $0.id == hookState.selectedExtensionID }
+        }
+        return extensions(for: hookState.extensionHost, mcp: hookState.showsMCP).first {
             $0.id == hookState.selectedExtensionID
         }
     }
@@ -127,6 +139,39 @@ extension AppState {
     func queuedExtensionAction(_ item: AgentExtension) -> ExtensionAction? {
         hookState.queue.first { $0.id == "extension:" + item.id }
             .flatMap { ExtensionAction(rawValue: String($0.request.action.prefix { $0 != "-" })) }
+    }
+
+    /// Every user MCP server across all hosts, for the all-agents MCP surface.
+    var mcpServers: [AgentExtension] {
+        (report?.extensionInventory?.extensions ?? []).filter { $0.category == .mcpServer }
+    }
+
+    var mcpServerCount: Int { mcpServers.count }
+
+    /// Queues one action for every group member whose host documents a route for
+    /// it, then opens Pending Changes so the batch is reviewed before it runs.
+    func queueExtensionGroup(_ members: [AgentExtension], action: ExtensionAction) {
+        var queued = false
+        for item in members {
+            guard HookCleanupPlanner.supports(item, action: action),
+                action == .remove || !isMCPLeftover(item)
+            else { continue }
+            let alreadyOff = action == .disable && item.enabled == false
+            let alreadyOn = action == .enable && item.enabled == true
+            if alreadyOff || alreadyOn {
+                // An opposing toggle queued earlier would undo the requested state.
+                let pending = queuedExtensionAction(item)
+                if pending != nil, pending != action, pending != .remove {
+                    hookState.queue.removeAll { $0.id == "extension:" + item.id }
+                    queued = true
+                }
+                continue
+            }
+            queueExtension(item, action: action)
+            queued = true
+        }
+        // Nothing queued: stay here instead of opening an empty Pending Changes.
+        if queued { surface = .pending }
     }
 
     func queueExtension(_ item: AgentExtension, action: ExtensionAction = .remove) {

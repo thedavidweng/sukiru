@@ -285,7 +285,23 @@ sukiru history clear --yes          # remove all snapshots and records
 sukiru rollback --batch ID --dry-run
 sukiru rollback --batch ID --yes --preserve /absolute/conflict/path
 sukiru capabilities --json          # explicit manager probes
+sukiru mcp list --json
+sukiru mcp list --match superlogical
+sukiru mcp disable --match superlogical          # preview only without --yes
+sukiru mcp disable --match superlogical --yes
+sukiru mcp remove NAME --host codex --yes --confirm-dangerous
 ```
+
+`sukiru mcp` lists and switches MCP servers across every agent. `list` shows
+each user-scope server with its host, on/off state, endpoint, producer and
+declaring file. `disable`, `enable` and `remove` select servers by exact name,
+a case-insensitive `--match` substring of the name or endpoint, or both, across
+all hosts unless `--host` narrows the selection. Without `--yes` the command
+prints the plan and changes nothing. Servers already in the target state are
+skipped. Each change goes through the host's own CLI when it documents one,
+else the documented file edit. Hosts without a per-server switch print their
+instruction instead of being removed, and every edit is snapshotted, so
+`sukiru rollback` restores the files byte for byte.
 
 Run `sukiru storage` to see how much disk space older agent files occupy.
 It checks local JSONL sessions for Claude Code, Droid, Grok and OMP, rotated

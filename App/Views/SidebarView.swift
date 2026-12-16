@@ -95,6 +95,10 @@ struct SidebarView: View {
                 .badge(counts.user)
                 .help("Show user-scope library items")
                 .tag(Destination.userLibrary)
+                row("MCP Servers", surface: .mcpServers, icon: "server.rack")
+                    .badge(state.mcpServerCount)
+                    .help("Inspect and switch MCP servers across every agent")
+                    .tag(Destination.surface(.mcpServers))
             }
             Section("Tools") {
                 row("Health", surface: .health, icon: "stethoscope")

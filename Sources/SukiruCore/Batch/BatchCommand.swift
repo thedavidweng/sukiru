@@ -55,6 +55,17 @@ public struct BatchCommand: Codable, Equatable, Sendable {
         self.hookPreconditions = hookPreconditions
     }
 
+    /// A copy with extra warning prose appended, everything else identical.
+    func addingWarning(_ text: String) -> BatchCommand {
+        BatchCommand(
+            argv: argv, displayString: displayString, owningCLI: owningCLI, intent: intent,
+            dangerFlags: dangerFlags,
+            warning: [warning, text].compactMap { $0 }.joined(separator: " "),
+            atRiskSkills: atRiskSkills, consequence: consequenceKind,
+            workingDirectory: workingDirectory, captureRoots: captureRoots,
+            hookPreconditions: hookPreconditions)
+    }
+
     /// The direct file operation this command performs, if it is one.
     public var fileOperation: FileOperation? {
         FileOperation(argv: argv)

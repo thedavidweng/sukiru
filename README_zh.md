@@ -200,7 +200,20 @@ sukiru history clear --yes          # remove all snapshots and records
 sukiru rollback --batch ID --dry-run
 sukiru rollback --batch ID --yes --preserve /absolute/conflict/path
 sukiru capabilities --json
+sukiru mcp list --json
+sukiru mcp list --match superlogical
+sukiru mcp disable --match superlogical
+sukiru mcp disable --match superlogical --yes
+sukiru mcp remove NAME --host codex --yes --confirm-dangerous
 ```
+
+`sukiru mcp` 跨所有 Agent 查看和切换 MCP 服务器。`list` 显示每个用户范围服务器
+所在的宿主、开关状态、端点、来源和声明它的文件。`disable`、`enable` 和 `remove`
+按精确名称、`--match` 对名称或端点的大小写不敏感子串、或两者组合选择服务器，
+默认覆盖所有宿主，`--host` 可缩小范围。不加 `--yes` 时只打印计划，不做任何更改。
+已处于目标状态的服务器会跳过。每个更改优先使用宿主自己文档化的 CLI，否则使用
+文档化的文件编辑。没有单服务器开关的宿主会打印操作指引而不是代为移除。
+所有编辑都有快照保护，`sukiru rollback` 可以逐字节恢复文件。
 
 运行 `sukiru storage` 可按 Agent 查看历史文件的磁盘占用。检查范围限于默认目录中的
 Claude Code、Droid、Grok 和 OMP 的 JSONL 会话、Droid 轮转日志、Codex 应用日志以及
