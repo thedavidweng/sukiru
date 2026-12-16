@@ -6,6 +6,7 @@ struct MCPServerRow: Encodable {
     let host: String
     let name: String
     let enabled: Bool?
+    let installed: Bool
     let endpoint: String?
     let producer: String
     let file: String
@@ -38,19 +39,30 @@ enum MCPSelection {
         }
     }
 
-    static func rows(_ items: [AgentExtension]) -> [MCPServerRow] {
+    static func detector(environment: SukiruEnvironment) -> HostDetector {
+        HostDetector(environment: environment, fileSystem: DefaultFileSystemProbe())
+    }
+
+    static func isInstalled(_ item: AgentExtension, detector: HostDetector) -> Bool {
+        detector.installed(item.host) != false
+    }
+
+    static func rows(_ items: [AgentExtension], detector: HostDetector) -> [MCPServerRow] {
         items.map {
             MCPServerRow(
-                host: $0.host.agentID, name: $0.name, enabled: $0.enabled, endpoint: $0.detail,
+                host: $0.host.agentID, name: $0.name, enabled: $0.enabled,
+                installed: isInstalled($0, detector: detector), endpoint: $0.detail,
                 producer: $0.producer, file: $0.path)
         }
     }
 
-    static func lines(_ items: [AgentExtension]) -> [String] {
+    static func lines(_ items: [AgentExtension], detector: HostDetector) -> [String] {
         let rows = items.map { item in
-            (
-                item.host.agentID, item.name,
-                item.enabled.map { $0 ? "on" : "off" } ?? "unknown",
+            let state =
+                isInstalled(item, detector: detector)
+                ? item.enabled.map { $0 ? "on" : "off" } ?? "unknown" : "not installed"
+            return (
+                item.host.agentID, item.name, state,
                 item.detail ?? "-", item.producer, item.path
             )
         }
@@ -73,9 +85,13 @@ struct MCPListCommand {
     var output: OutputOptions
 
     func run() throws {
+        let environment = try cliEnvironment()
         let items = try MCPSelection.servers(
-            environment: cliEnvironment(), host: host, match: match)
-        try output.render(MCPSelection.rows(items), lines: MCPSelection.lines(items))
+            environment: environment, host: host, match: match)
+        let detector = MCPSelection.detector(environment: environment)
+        try output.render(
+            MCPSelection.rows(items, detector: detector),
+            lines: MCPSelection.lines(items, detector: detector))
     }
 }
 
@@ -96,15 +112,13 @@ struct MCPMutationCommand {
         let matched = try MCPSelection.servers(
             environment: environment, host: host, match: match, name: name)
         guard !matched.isEmpty else { throw CLIError("No MCP servers matched") }
-        let actionable = matched.filter { item in
-            switch action {
-            case .disable: item.enabled != false
-            case .enable: item.enabled != true
-            case .remove: true
-            }
-        }
+        let detector = MCPSelection.detector(environment: environment)
+        let skipped = reportSkipped(matched, detector: detector)
+        let actionable = actionable(matched.filter { !skipped.contains($0) })
         guard !actionable.isEmpty else {
-            print("Every matched server is already in the target state.")
+            if skipped.isEmpty {
+                print("Every matched server is already in the target state.")
+            }
             return
         }
         let (plan, lines) = try self.plan(
@@ -118,6 +132,34 @@ struct MCPMutationCommand {
         try mutation.apply(
             plan.batch, report: report, environment: environment, output: output,
             deletionOnlyDanger: true)
+    }
+
+    private func reportSkipped(
+        _ matched: [AgentExtension], detector: HostDetector
+    ) -> [AgentExtension] {
+        guard action != .remove else { return [] }
+        let skipped = matched.filter { !MCPSelection.isInstalled($0, detector: detector) }
+        for item in skipped {
+            let line =
+                "\(item.host.agentID)/\(item.name): \(item.host.displayName) is not installed. "
+                + "Run sukiru doctor --mcp --fix to clean up leftovers."
+            if output.json {
+                emitError(line)
+            } else {
+                print(line)
+            }
+        }
+        return skipped
+    }
+
+    private func actionable(_ items: [AgentExtension]) -> [AgentExtension] {
+        items.filter { item in
+            switch action {
+            case .disable: item.enabled != false
+            case .enable: item.enabled != true
+            case .remove: true
+            }
+        }
     }
 
     private func plan(

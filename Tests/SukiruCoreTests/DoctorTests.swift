@@ -20,6 +20,7 @@ struct DoctorTests {
             """
         try tree.file("home/.claude/settings.json", contents: hooks)
         try tree.file("home/.cursor/mcp.json", contents: servers)
+        try tree.executable("home/.local/bin/agent", contents: "#!/bin/sh\n")
         func read(_ path: String) throws -> String {
             try String(contentsOfFile: home + path, encoding: .utf8)
         }
@@ -110,6 +111,7 @@ extension DoctorTests {
             }}
             """
         try tree.file("home/.gemini/settings.json", contents: settings)
+        try tree.executable("home/.local/bin/gemini", contents: "#!/bin/sh\n")
         let preview = try CLIRunner.run(["doctor", "--fix", "--dry-run"], environment: env)
         #expect(preview.exitCode == 0)
         let result = try CLIRunner.run(
@@ -147,6 +149,7 @@ extension DoctorTests {
             }}
             """
         try tree.file("home/.cursor/mcp.json", contents: servers)
+        try tree.executable("home/.local/bin/agent", contents: "#!/bin/sh\n")
         let report = try CLIRunner.run(["doctor", "--mcp", "--json"], environment: env)
         let entries = try #require(
             try JSONSerialization.jsonObject(with: report.stdout) as? [[String: Any]])
@@ -251,6 +254,7 @@ extension DoctorTests {
             ]
             """
         try tree.file("home/.codex/config.toml", contents: config)
+        try tree.executable("home/.local/bin/codex", contents: "#!/bin/sh\n")
         let environment = ExecutorTestSupport.environment(home: home)
         let inventory = AgentExtensionReader(environment: environment).read()
         let findings = AgentDoctor(environment: environment).inspect(inventory)
@@ -272,6 +276,7 @@ extension DoctorTests {
             contents: """
                 {"mcpServers":{"entry":{"command":"node","args":["\(home)/tool"]}}}
                 """)
+        try tree.executable("home/.local/bin/agent", contents: "#!/bin/sh\n")
         let environment = ExecutorTestSupport.environment(home: home)
         let findings = AgentDoctor(environment: environment).inspect(
             AgentExtensionReader(environment: environment).read())
@@ -297,6 +302,7 @@ extension DoctorTests {
         try tree.file(
             "home/.codex/config.toml", contents: config.replacingOccurrences(of: "\n", with: "\r\n")
         )
+        try tree.executable("home/.local/bin/codex", contents: "#!/bin/sh\n")
         let environment = ExecutorTestSupport.environment(home: home)
         let findings = AgentDoctor(environment: environment).inspect(
             AgentExtensionReader(environment: environment).read())

@@ -32,10 +32,13 @@ struct McpCLIIntegrationTests {
         for (relative, contents) in Self.files {
             originals[try tree.file(relative, contents: contents)] = contents
         }
+        for command in ["agy", "agent", "claude", "codex"] {
+            try tree.executable("home/.local/bin/" + command, contents: "#!/bin/sh\n")
+        }
         return (home, originals)
     }
 
-    private func read(_ path: String) throws -> String {
+    func read(_ path: String) throws -> String {
         try String(contentsOfFile: path, encoding: .utf8)
     }
 
@@ -120,6 +123,7 @@ struct McpCLIIntegrationTests {
         try tree.file(
             "home/.gemini/config/mcp_config.json",
             contents: #"{"mcpServers":{"rex":{"command":"npx","disabled":true}}}"#)
+        try tree.executable("home/.local/bin/agy", contents: "#!/bin/sh\n")
         let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
 
         let result = try CLIRunner.run(

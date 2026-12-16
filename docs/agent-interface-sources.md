@@ -19,6 +19,8 @@ Antigravity and Droid are covered in more detail in
 Sukiru tries the host's command first, when its CLI is on `PATH` and
 `<command> --help` lists the subcommand. Otherwise it edits the documented key
 (ADR-0014 rule 2), and if there is no such key it gives instructions instead.
+When the host itself is not installed, an MCP entry is a leftover: removal uses
+the documented file edit directly and never probes a leftover host command.
 
 ## Commands and keys
 

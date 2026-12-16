@@ -17,10 +17,12 @@ struct AgentExtensionRoutes {
 
     let environment: SukiruEnvironment
     private let probe: HostHelpProbe
+    private let detector: HostDetector
 
     init(environment: SukiruEnvironment) {
         self.environment = environment
         probe = HostHelpProbe(environment: environment)
+        detector = HostDetector(environment: environment, fileSystem: DefaultFileSystemProbe())
     }
 
     func route(_ item: AgentExtension, _ action: ExtensionAction) throws -> Route {
@@ -211,7 +213,12 @@ struct AgentExtensionRoutes {
 extension AgentExtensionRoutes {
 
     private func mcpServer(_ item: AgentExtension, _ action: ExtensionAction) throws -> Route {
-        let cli = mcpCLI(item, action)
+        let hostMissing = detector.installed(item.host) == false
+        if hostMissing, action != .remove, item.host != .zed {
+            return .instructions(
+                "\(item.host.displayName) is not installed; this MCP entry is a leftover")
+        }
+        let cli = hostMissing ? nil : mcpCLI(item, action)
         if let cli {
             let command =
                 [.antigravity, .copilot].contains(item.host)

@@ -43,6 +43,33 @@ extension HookCLIIntegrationTests {
         #expect(servers["keep"] != nil)
     }
 
+    @Test("A missing host never routes an MCP switch through a stale CLI")
+    func missingHostSkipsStaleMCPCLI() throws {
+        let tree = try TempTree()
+        let home = try tree.dir("home")
+        let log = tree.path + "/cursor-agent.log"
+        try tree.executable(
+            "bin/cursor-agent",
+            contents: """
+                #!/bin/sh
+                echo "$*" >> '\(log)'
+                printf 'disable\\n'
+                """)
+        try tree.file(
+            "home/.cursor/mcp.json",
+            contents: #"{"mcpServers":{"rea":{"command":"npx"}}}"#)
+        let env = CLIRunner.fixtureEnvironment(home: home, path: tree.path + "/bin:/usr/bin:/bin")
+
+        let plan = try run(
+            [("disable", { $0.host == .cursor && $0.name == "rea" })],
+            tree: tree, env: env, execute: false
+        ).plan
+        #expect(plan.batch.commands.isEmpty)
+        #expect(plan.instructions.count == 1)
+        #expect(plan.instructions[0].contains("not installed"))
+        #expect(!FileManager.default.fileExists(atPath: log))
+    }
+
     @Test("Copilot MCP reads disabledMcpServers and edits settings.json without the CLI")
     func copilotMCPFileEdits() throws {
         let tree = try TempTree()
@@ -59,6 +86,7 @@ extension HookCLIIntegrationTests {
         let settings = try tree.file(
             "home/.copilot/settings.json",
             contents: "{\n  \"disabledMcpServers\": [\"off\"]\n}\n")
+        try tree.dir("home/.vscode/extensions/github.copilot-chat-1.0.0")
         let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
 
         let scan = try CLIRunner.run(["scan", "--json"], environment: env)
@@ -140,6 +168,16 @@ extension HookCLIIntegrationTests {
             .extensions.filter { $0.host == .zed } ?? []
         #expect(items.count == 2)
         #expect(items.first { $0.name == "remote" }?.detail == "https://example.com/mcp")
+
+        let doctor = try CLIRunner.run(["doctor", "--mcp", "--json"], environment: env)
+        let findings = try #require(
+            try JSONSerialization.jsonObject(with: doctor.stdout) as? [[String: Any]])
+        #expect(findings.count == 2)
+        #expect(findings.allSatisfy { $0["repair"] == nil || $0["repair"] is NSNull })
+        #expect(
+            findings.allSatisfy {
+                ($0["reason"] as? String)?.contains("this MCP entry is a leftover") == true
+            })
 
         for action in ["disable", "enable", "remove"] {
             let plan = try run(

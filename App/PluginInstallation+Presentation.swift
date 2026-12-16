@@ -16,16 +16,6 @@ extension HookHost {
 }
 
 extension ExtensionHost {
-    var displayName: String {
-        if let plugin = PluginHost(rawValue: rawValue) { return plugin.displayName }
-        if let hook = HookHost(rawValue: rawValue) { return hook.displayName }
-        switch self {
-        case .omp: return "oh-my-pi"
-        case .claudeDesktop: return "Claude Desktop"
-        default: return HostTable.host(id: agentID)?.displayName ?? rawValue
-        }
-    }
-
     /// Hosts listed under Extensions: auto-loaded files, packages, and plugins.
     static let addOnHosts = allCases.filter { $0.categories.contains { $0 != .mcpServer } }
     static let mcpHosts = allCases.filter { $0.categories.contains(.mcpServer) }

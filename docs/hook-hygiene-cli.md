@@ -134,12 +134,15 @@ sukiru rollback --batch <batchID> --dry-run
 ```
 
 Review the batch before confirming. Each run scans again. Only entries marked
-`[remove]` enter the batch, and only for missing literal absolute executables
-or script paths. Check that external volumes are mounted first. The existing
-cleanup planner selects the host command or configuration edit and reports
-rollback limits. To restore captured files, repeat the rollback without
-`--dry-run`. To select individual entries, pass just their `repair` objects
-as a JSON array to `hooks plan --requests`.
+`[remove]` enter the batch: MCP entries whose host is not installed, and missing
+literal absolute executables or script paths. An uninstalled host's MCP entries
+are leftovers; cleanup edits the documented configuration file even when a stale
+host command is still on `PATH`. Zed MCP entries stay read-only. Check that
+external volumes are mounted first. The existing cleanup planner otherwise
+selects the host command or configuration edit and reports rollback limits. To
+restore captured files, repeat the rollback without `--dry-run`. To select
+individual entries, pass just their `repair` objects as a JSON array to
+`hooks plan --requests`.
 
 `[review]` includes permission problems, PATH misses, shell wrappers,
 Node entry paths that may resolve at runtime, and Codex

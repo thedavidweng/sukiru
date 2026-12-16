@@ -136,6 +136,9 @@ extension HookCLIIntegrationTests {
         let tree = try TempTree()
         let home = try tree.dir("home")
         let files = try addOnFixture(tree)
+        for command in ["hermes", "codex", "droid", "gemini"] {
+            try tree.executable("home/.local/bin/" + command, contents: "#!/bin/sh\n")
+        }
         let edited = ["pi", "omp", "hermes", "codex", "droid", "gemini"].map { files[$0]! }
         let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
         let originals = try edited.map(read)
@@ -242,6 +245,7 @@ extension HookCLIIntegrationTests {
             }}
             """
         let config = try tree.file("home/.gemini/config/mcp_config.json", contents: original)
+        try tree.dir("home/Applications/Antigravity.app")
         let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
 
         let (plan, result) = try run(
@@ -302,6 +306,7 @@ extension HookCLIIntegrationTests {
         let config = try tree.file(
             "home/.gemini/config/mcp_config.json",
             contents: "{\"mcpServers\":{\"bad\":{\"command\":\"\(home)/missing-server\"}}}")
+        try tree.executable("home/.local/bin/agy", contents: "#!/bin/sh\n")
         let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
 
         let report = try CLIRunner.run(["doctor", "--mcp", "--json"], environment: env)

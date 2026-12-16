@@ -31,6 +31,19 @@ public enum ExtensionHost: String, Codable, CaseIterable, Sendable {
         return HookHost(rawValue: rawValue)?.agentID ?? rawValue
     }
 
+    /// The user-facing agent name.
+    public var displayName: String {
+        switch self {
+        case .omp: "oh-my-pi"
+        case .hermes: "Hermes"
+        case .openclaude: "OpenClaude"
+        case .muse: "Muse"
+        case .dsh: "DeepSeek (dsh)"
+        case .claudeDesktop: "Claude Desktop"
+        default: HostTable.host(id: agentID)?.displayName ?? rawValue
+        }
+    }
+
     /// The categories this host can hold, in list order.
     public var categories: [ExtensionCategory] {
         switch self {

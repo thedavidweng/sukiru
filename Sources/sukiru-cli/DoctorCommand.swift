@@ -40,6 +40,7 @@ extension CLI {
         }
         if !output.json { print(lines.joined(separator: "\n")) }
         try MutationOptions(arguments).apply(
-            plan.batch, report: report, environment: environment, output: output)
+            plan.batch, report: report, environment: environment, output: output,
+            deletionOnlyDanger: true)
     }
 }
