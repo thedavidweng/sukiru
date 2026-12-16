@@ -138,6 +138,23 @@ public struct HostDetector: Sendable {
             }
     }
 
+    /// Whether an MCP host's app, command, or editor extension is on this Mac;
+    /// nil when Sukiru knows no launcher for it. Callers treat nil as installed.
+    public func installed(_ host: ExtensionHost) -> Bool? {
+        installed(host, launcherPresent: launcherPresent)
+    }
+
+    func installed(
+        _ host: ExtensionHost, launcherPresent: (String) -> Bool?
+    ) -> Bool? {
+        guard host == .antigravity else { return launcherPresent(host.agentID) }
+        let app = launcherPresent("antigravity")
+        let cli = launcherPresent("antigravity-cli")
+        if app == true || cli == true { return true }
+        if app == false && cli == false { return false }
+        return nil
+    }
+
     /// The installed/leftover/absent tri-state for a host in user scope.
     ///
     /// A detected host is `.detected`. Otherwise, if the host's global skills

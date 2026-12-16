@@ -101,6 +101,7 @@ Tinycloud and Zenflow.
 | Autohand Code CLI | `autohand` | | | [CLI](https://autohand.ai/cli/), [npm autohand-cli](https://www.npmjs.com/package/autohand-cli) | 2026-10-31 (0.9.9) |
 | IBM Bob | `bob` | | | [npm @ibm/bob](https://www.npmjs.com/package/@ibm/bob) | 2026-10-31 (2.0.9) |
 | Claude Code | `claude` | Claude | | [Setup](https://code.claude.com/docs/en/setup), [Desktop: Claude Code is the Code tab](https://code.claude.com/docs/en/desktop), [Cask claude](https://formulae.brew.sh/cask/claude) | 2026-10-31 (2.1.316) |
+| Claude Desktop | | Claude | | [Desktop](https://code.claude.com/docs/en/desktop), [Cask claude](https://formulae.brew.sh/cask/claude) | 2026-12-15 |
 | Cline | `cline` | | `saoudrizwan.claude-dev` | [Installing Cline](https://docs.cline.bot/getting-started/installing-cline), [Marketplace](https://marketplace.visualstudio.com/items?itemName=saoudrizwan.claude-dev) | 2026-10-31 (3.0.74) |
 | CodeBuddy | `codebuddy` | CodeBuddy | | [CLI installation](https://www.codebuddy.ai/docs/cli/installation), [Cask codebuddy](https://formulae.brew.sh/cask/codebuddy) | 2026-10-31 (2.179.0) |
 | Codex | `codex` | Codex | | [CLI](https://learn.chatgpt.com/docs/codex/cli), [Cask codex-app](https://formulae.brew.sh/cask/codex-app) | 2026-10-31 (0.166.0) |
