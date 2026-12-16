@@ -79,6 +79,24 @@ extension McpCLIIntegrationTests {
             })
     }
 
+    @Test("doctor --fix without --yes previews the batch and changes nothing")
+    func doctorFixPreview() throws {
+        let tree = try TempTree()
+        let fixture = try leftoverFixture(tree)
+
+        let result = try CLIRunner.run(
+            ["doctor", "--mcp", "--fix"], environment: fixture.env, json: false)
+        #expect(result.exitCode == 0)
+        let text = String(bytes: result.stdout, encoding: .utf8) ?? ""
+        #expect(text.contains("[remove]"))
+        #expect(text.contains("Command Batch"))
+        #expect(text.contains("Review the plan, then re-run with --yes to execute."))
+        #expect(!String(bytes: result.stderr, encoding: .utf8)!.contains("Review --dry-run"))
+        #expect(try read(fixture.claude) == fixture.claudeOriginal)
+        #expect(try read(fixture.copilot) == fixture.copilotOriginal)
+        #expect(try read(fixture.codex) == fixture.codexOriginal)
+    }
+
     @Test("magpie leftover hints name the target agent and are probed once per plan")
     func magpieLeftoverHints() throws {
         let tree = try TempTree()

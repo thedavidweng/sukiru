@@ -38,8 +38,20 @@ extension CLI {
         guard plan.instructions.isEmpty else {
             throw CLIError(plan.instructions.joined(separator: "\n"))
         }
+        let mutation = try MutationOptions(arguments)
+        if !mutation.dryRun, !mutation.yes {
+            if output.json {
+                try output.render(plan, lines: lines)
+            } else {
+                print(
+                    (lines + plan.batch.reviewLines
+                        + ["Review the plan, then re-run with --yes to execute."])
+                        .joined(separator: "\n"))
+            }
+            return
+        }
         if !output.json { print(lines.joined(separator: "\n")) }
-        try MutationOptions(arguments).apply(
+        try mutation.apply(
             plan.batch, report: report, environment: environment, output: output,
             deletionOnlyDanger: true)
     }

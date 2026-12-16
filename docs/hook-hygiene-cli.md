@@ -129,7 +129,7 @@ availability or the environment a host will use.
 ```sh
 sukiru doctor --json
 sukiru doctor --fix --dry-run
-sukiru doctor --fix --confirm-dangerous
+sukiru doctor --fix --yes --confirm-dangerous
 sukiru rollback --batch <batchID> --dry-run
 ```
 
