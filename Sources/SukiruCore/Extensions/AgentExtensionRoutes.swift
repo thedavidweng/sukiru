@@ -41,13 +41,11 @@ struct AgentExtensionRoutes {
             "DSH enables and disables bundle plugins in its plugin panel (Settings → Plugins)."
         case (.devin, .plugin): "Devin has no plugin disable; remove the plugin instead."
         case (.claude, .mcpServer), (.openclaude, .mcpServer):
-            "\(item.host.rawValue) has no documented user-scope MCP switch; toggle it in /mcp."
-        case (.claudeDesktop, .mcpServer):
-            "Claude Desktop has no documented per-server MCP switch; remove the server instead."
-        case (.amp, .mcpServer):
-            "Amp has no documented per-server MCP switch; remove the server instead."
+            "Turn it on or off with /mcp in \(item.host.displayName)."
+        case (.claudeDesktop, .mcpServer), (.amp, .mcpServer):
+            "No on/off switch. Remove the server instead."
         case (.zed, .mcpServer):
-            "Zed settings are JSONC; edit context_servers in Zed settings (zed: open settings file)."
+            "Edit context_servers in Zed settings."
         default: nil
         }
     }

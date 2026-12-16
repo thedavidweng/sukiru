@@ -15,6 +15,7 @@ extension HookCLIIntegrationTests {
                   "keep":{"command":"uv","args":["run","server"]}
                 }}
                 """)
+        try tree.dir("home/Applications/Claude.app")
         let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
 
         let scan = try CLIRunner.run(["scan", "--json"], environment: env)
@@ -31,7 +32,7 @@ extension HookCLIIntegrationTests {
         ).plan
         #expect(disable.batch.commands.isEmpty)
         #expect(disable.instructions.count == 1)
-        #expect(disable.instructions[0].contains("Claude Desktop"))
+        #expect(disable.instructions[0].hasSuffix("No on/off switch. Remove the server instead."))
 
         _ = try run(
             [("remove", { $0.host == .claudeDesktop && $0.name == "drop" })], tree: tree, env: env)
@@ -186,7 +187,7 @@ extension HookCLIIntegrationTests {
             ).plan
             #expect(plan.batch.commands.isEmpty)
             #expect(plan.instructions.count == 1)
-            #expect(plan.instructions[0].contains("context_servers"))
+            #expect(plan.instructions[0].hasSuffix("Edit context_servers in Zed settings."))
         }
         #expect(try read(config) == original)
     }
@@ -206,6 +207,7 @@ extension HookCLIIntegrationTests {
                   }
                 }
                 """)
+        try tree.executable("home/.local/bin/amp", contents: "#!/bin/sh\n")
         let env = CLIRunner.fixtureEnvironment(home: home, path: "/usr/bin:/bin")
 
         let scan = try CLIRunner.run(["scan", "--json"], environment: env)
@@ -221,7 +223,7 @@ extension HookCLIIntegrationTests {
         ).plan
         #expect(disable.batch.commands.isEmpty)
         #expect(disable.instructions.count == 1)
-        #expect(disable.instructions[0].contains("Amp"))
+        #expect(disable.instructions[0].hasSuffix("No on/off switch. Remove the server instead."))
 
         _ = try run(
             [("remove", { $0.host == .amp && $0.name == "drop" })], tree: tree, env: env)

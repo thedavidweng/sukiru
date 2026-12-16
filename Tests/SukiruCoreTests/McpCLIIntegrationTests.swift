@@ -61,7 +61,7 @@ struct McpCLIIntegrationTests {
             ["mcp", "disable", "--match", "community-mcp"], environment: env, json: false)
         #expect(preview.exitCode == 0)
         let previewText = String(bytes: preview.stdout, encoding: .utf8) ?? ""
-        #expect(previewText.contains("claude has no documented user-scope MCP switch"))
+        #expect(previewText.contains("Turn it on or off with /mcp in Claude Code."))
         for path in originals.keys {
             #expect(try read(path) == originals[path])
         }
@@ -71,7 +71,7 @@ struct McpCLIIntegrationTests {
             json: false)
         #expect(result.exitCode == 0, "\(String(bytes: result.stderr, encoding: .utf8)!)")
         let text = String(bytes: result.stdout, encoding: .utf8) ?? ""
-        #expect(text.contains("claude has no documented user-scope MCP switch"))
+        #expect(text.contains("Turn it on or off with /mcp in Claude Code."))
         #expect(text.contains("sukiru mcp remove"))
 
         try verifyDisabled(home: home, log: log, originals: originals)
