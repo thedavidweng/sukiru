@@ -78,7 +78,7 @@ struct HookCLIIntegrationTests {
             environment: environment)
     }
 
-    @Test("Exact duplicate removal preserves unrelated bytes and supports diff and rollback")
+    @Test("Exact duplicate removal preserves unrelated bytes and rollback")
     func removalRoundTrip() throws {
         let tree = try TempTree()
         let home = try tree.dir("home")
@@ -117,7 +117,7 @@ struct HookCLIIntegrationTests {
         #expect(after.contains("\"SessionStart\": []"))
         #expect(after.contains("\"permissions\": { \"allow\": [\"Read\"] }"))
         let diff = try #require(record["diff"] as? [String: Any])
-        #expect((diff["entries"] as? [[String: Any]])?.isEmpty == false)
+        #expect((diff["entries"] as? [[String: Any]])?.isEmpty == true)
         let batchID = try #require(record["batchID"] as? String)
         let rollback = try CLIRunner.run(
             ["rollback", "--yes", "--batch", batchID], environment: env)

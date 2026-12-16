@@ -155,6 +155,9 @@ extension McpCLIIntegrationTests {
         #expect(try read(fixture.codex) == fixture.codexOriginal)
 
         let record = try #require(try fixed.jsonObject())
+        let diff = try #require(record["diff"] as? [String: Any])
+        #expect((diff["entries"] as? [Any])?.isEmpty == true)
+        #expect((diff["summary"] as? [String])?.first?.hasPrefix("No changes:") == true)
         let batch = try #require(record["batchID"] as? String)
         let rollback = try CLIRunner.run(
             ["rollback", "--batch", batch, "--yes"], environment: fixture.env)
