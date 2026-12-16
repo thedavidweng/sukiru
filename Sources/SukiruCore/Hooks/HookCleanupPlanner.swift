@@ -189,13 +189,6 @@ public struct HookCleanupPlanner: Sendable {
         return try AgentExtensionMutation.merged(routed)
     }
 
-    /// Hosts whose entries of the named server the same batch removes.
-    private static func removedHosts(
-        of name: String, in changes: [ExtensionChange]
-    ) -> Set<ExtensionHost> {
-        Set(changes.filter { $0.action == .remove && $0.item.name == name }.map(\.item.host))
-    }
-
     /// Gemini keeps hooks and MCP servers in one settings.json. A hook removal rewrites the
     /// file while an MCP removal edits it, and both check the scanned hash, so fold the MCP
     /// edits into the hook replacement and write the file once.
