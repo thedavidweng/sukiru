@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/thedavidweng/sukiru/compare/v1.24.0...v1.25.0) (2026-12-16)
+
+
+### ✨ Features
+
+* **mcp:** manage MCP servers across agents, including Antigravity ([0e7834a](https://github.com/thedavidweng/sukiru/commit/0e7834a92ffb00f695ffa2059187dd259ba001f2))
+
 ## [1.24.0](https://github.com/thedavidweng/sukiru/compare/v1.23.1...v1.24.0) (2026-12-14)
 
 
