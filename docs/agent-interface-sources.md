@@ -72,7 +72,7 @@ the documented file edit directly and never probes a leftover host command.
 | Claude Desktop | MCP server remove | none | `~/Library/Application Support/Claude/claude_desktop_config.json` `mcpServers`; no per-server switch | [Connect to local MCP servers](https://modelcontextprotocol.io/docs/draft/develop/connect-local-servers) | 2026-12-15 (docs only) |
 | Zed | MCP server (read only) | none | `~/.config/zed/settings.json` `context_servers`; JSONC, edited in Zed | [MCP](https://zed.dev/docs/ai/mcp), [Agent settings](https://zed.dev/docs/ai/agent-settings) | 2026-12-15 (docs only) |
 | Amp | MCP server remove | none | `~/.config/amp/settings.json` literal `"amp.mcpServers"` key; no per-server switch | [MCP](https://ampcode.com/docs/customize/mcp), [Configuration](https://ampcode.com/docs/cli/settings) | 2026-12-15 (docs only) |
-| magpie | MCP library ownership probe | `magpie library mcp show <name>` exits 0 when the library owns the server (read-only probe; the planned change carries a warning naming `magpie library mcp off <name>`, never run by Sukiru) | none | `magpie library mcp --help` | 2026-12-15 |
+| magpie | MCP library target probe | `magpie library` lists each library server's target agents in its `MCP servers` section (read-only probe; the planned change may warn about `magpie library mcp off` or `magpie library mcp agents`, never run by Sukiru) | none | `magpie library` output | 2026-12-15 |
 
 "Docs only" means the CLI was not installed when the row was checked; Sukiru follows the
 documentation and its tests use fixtures.

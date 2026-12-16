@@ -140,7 +140,10 @@ struct McpCLIIntegrationTests {
             "bin/magpie",
             contents: """
                 #!/bin/sh
-                if [ "$*" = "library mcp show rex" ]; then exit 0; fi
+                if [ "$*" = "library" ]; then
+                  printf '%s\n' 'MCP servers' '  rex /magpie mcp memory → codex'
+                  exit 0
+                fi
                 exit 1
                 """)
         let env = CLIRunner.fixtureEnvironment(home: home, path: tree.path + "/bin:/usr/bin:/bin")

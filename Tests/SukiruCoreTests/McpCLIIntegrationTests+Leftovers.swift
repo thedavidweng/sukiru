@@ -79,6 +79,42 @@ extension McpCLIIntegrationTests {
             })
     }
 
+    @Test("magpie leftover hints name the target agent and are probed once per plan")
+    func magpieLeftoverHints() throws {
+        let tree = try TempTree()
+        let fixture = try leftoverFixture(tree)
+        let log = tree.path + "/magpie.log"
+        try tree.executable(
+            "bin/magpie",
+            contents: """
+                #!/bin/sh
+                echo "$*" >> '\(log)'
+                if [ "$*" = "library" ]; then
+                  printf '%s\n' 'MCP servers'
+                  printf '  x /Applications/magpie.app/Contents/MacOS/magpie mcp memory → agy, antigravity, claude,'
+                  printf ' claude-desktop (not installed here), codex, copilot, cursor, devin, droid,'
+                  printf ' grok, hermes (not installed here), mimocode, omp, opencode, workbuddy, zcode, zed\n'
+                  printf '%s\n' '  in your agents, not in the library: cua-driver (claude, codex, cursor, droid)'
+                  exit 0
+                fi
+                exit 1
+                """)
+        var env = fixture.env
+        env["PATH"] = tree.path + "/bin:/usr/bin:/bin"
+
+        let result = try CLIRunner.run(["mcp", "remove", "x"], environment: env, json: false)
+        #expect(result.exitCode == 0, "\(String(bytes: result.stderr, encoding: .utf8)!)")
+        let text = String(bytes: result.stdout, encoding: .utf8) ?? ""
+        let remaining =
+            "agy,antigravity,claude,codex,cursor,devin,droid,grok,mimocode,omp,opencode,"
+            + "workbuddy,zcode,zed"
+        #expect(text.contains("magpie writes x to GitHub Copilot on every sync"))
+        #expect(text.contains("magpie library mcp agents x \(remaining)"))
+        #expect(!text.contains("magpie writes x to Claude Desktop"))
+        #expect(!text.contains("magpie library mcp off x"))
+        #expect(try String(contentsOfFile: log, encoding: .utf8) == "library\n")
+    }
+
     @Test("doctor --fix removes only leftovers and rollback restores their bytes")
     func doctorCleansLeftovers() throws {
         let tree = try TempTree()

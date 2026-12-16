@@ -167,22 +167,22 @@ public struct HookCleanupPlanner: Sendable {
     ) throws -> [BatchCommand] {
         let routes = AgentExtensionRoutes(environment: environment)
         let magpie = MagpieLibraryProbe(environment: environment)
-        let names = Set(changes.filter { $0.item.category == .mcpServer }.map(\.item.name))
-        let magpieOwned = names.filter { magpie.owns($0) }
+        let detector = HostDetector(environment: environment, fileSystem: DefaultFileSystemProbe())
+        let hasMCP = changes.contains { $0.item.category == .mcpServer }
+        let library = hasMCP ? magpie.libraryServers() : [:]
         var routed: [BatchCommand] = []
         for change in changes {
+            let note = MagpieLibraryProbe.hint(
+                for: change.item, action: change.action, targets: library[change.item.name],
+                installed: detector.installed(change.item.host))
             switch try routes.route(change.item, change.action) {
             case .commands(let next):
-                routed += next.map {
-                    magpieOwned.contains(change.item.name)
-                        ? $0.addingWarning(MagpieLibraryProbe.warning(for: change.item.name))
-                        : $0
+                routed += next.map { command in
+                    note.map(command.addingWarning) ?? command
                 }
             case .instructions(let text):
-                let magpieNote =
-                    magpieOwned.contains(change.item.name)
-                    ? " " + MagpieLibraryProbe.warning(for: change.item.name) : ""
-                instructions.append(change.item.name + ": " + text + magpieNote)
+                instructions.append(
+                    change.item.name + ": " + text + (note.map { " " + $0 } ?? ""))
             }
         }
         return try AgentExtensionMutation.merged(routed)
