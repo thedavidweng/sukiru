@@ -137,9 +137,37 @@ enum AgentExtensionMutation {
         return try paths.map { path in
             try editCommand(
                 path: path, edits: edits[path] ?? [],
-                intent: (intents[path] ?? []).joined(separator: "; "),
+                intent: mergedIntent(intents[path] ?? [], path: path),
                 warningExtras: warnings[path] ?? [])
         } + others
+    }
+
+    /// Same-file edits share one trailing path; verb groups stay in escalating risk order.
+    static func mergedIntent(_ intents: [String], path: String) -> String {
+        let suffix = " in " + path
+        let verbs = ["Disable", "Enable", "Remove"]
+        var names: [String: [String]] = [:]
+        var ungrouped: [String] = []
+        for intent in intents {
+            guard let verb = verbs.first(where: { intent.hasPrefix($0 + " ") }),
+                intent.hasSuffix(suffix)
+            else {
+                ungrouped.append(intent)
+                continue
+            }
+            let start = intent.index(intent.startIndex, offsetBy: verb.count + 1)
+            let end = intent.index(intent.endIndex, offsetBy: -suffix.count)
+            names[verb, default: []].append(String(intent[start..<end]))
+        }
+        let groups = verbs.compactMap { verb -> String? in
+            guard let entries = names[verb], !entries.isEmpty else { return nil }
+            return verb + " " + entries.joined(separator: ", ")
+        }
+        guard ungrouped.isEmpty else {
+            return (groups.map { $0 + suffix } + ungrouped).joined(separator: "; ")
+        }
+        if groups.count == 1 { return groups[0] + suffix }
+        return groups.joined(separator: "; ") + suffix
     }
 
     static func editCommand(
