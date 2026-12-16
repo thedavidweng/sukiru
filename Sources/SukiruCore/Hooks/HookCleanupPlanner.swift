@@ -172,9 +172,12 @@ public struct HookCleanupPlanner: Sendable {
         let library = hasMCP ? magpie.libraryServers() : [:]
         var routed: [BatchCommand] = []
         for change in changes {
+            let removedHosts = Set(
+                changes.filter { $0.action == .remove && $0.item.name == change.item.name }
+                    .map(\.item.host))
             let note = MagpieLibraryProbe.hint(
                 for: change.item, action: change.action, targets: library[change.item.name],
-                installed: detector.installed(change.item.host))
+                installed: detector.installed(change.item.host), removedHosts: removedHosts)
             switch try routes.route(change.item, change.action) {
             case .commands(let next):
                 routed += next.map { command in

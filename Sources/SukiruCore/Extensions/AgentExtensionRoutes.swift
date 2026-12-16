@@ -183,6 +183,10 @@ struct AgentExtensionRoutes {
         let home = environment.home
         var roots = [item.path]
         switch (item.host, item.category) {
+        case (.copilot, .mcpServer):
+            // Copilot's native switch writes settings.json beside the declaring mcp-config.json.
+            roots.append(
+                URL(fileURLWithPath: item.path).deletingLastPathComponent().path + "/settings.json")
         case (.hermes, .autoloaded): roots.append(home + "/.hermes/config.yaml")
         case (.pi, _):
             roots.append(
@@ -216,7 +220,14 @@ extension AgentExtensionRoutes {
             return .instructions(
                 "\(item.host.displayName) is not installed; this MCP entry is a leftover")
         }
-        let cli = hostMissing ? nil : mcpCLI(item, action)
+        // `agy mcp` edits ~/.gemini/config/mcp_config.json only, so a legacy entry that is a
+        // separate file is switched by editing that file, which the snapshot captures.
+        let legacyAntigravity =
+            item.host == .antigravity
+            && URL(fileURLWithPath: item.path).resolvingSymlinksInPath().path
+                != URL(fileURLWithPath: environment.home + "/.gemini/config/mcp_config.json")
+                .resolvingSymlinksInPath().path
+        let cli = hostMissing || legacyAntigravity ? nil : mcpCLI(item, action)
         if let cli {
             let command =
                 [.antigravity, .copilot].contains(item.host)

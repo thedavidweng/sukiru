@@ -73,22 +73,28 @@ struct MagpieLibraryProbe: Sendable {
         hosts[agent]
     }
 
-    /// The warning fitting one planned change: switches keep the library-wide direction,
-    /// while a leftover removal names the one target that would be resurrected.
+    /// The warning fitting one planned change. Switches keep the library-wide direction:
+    /// a disable can be undone by the next sync, an enable cannot, so enable gets none.
+    /// A removal names the targets that would still be written, so the removed entry
+    /// does not silently come back; `removedHosts` are hosts whose entries of the same
+    /// server the same batch removes, and they are left out of that list.
     static func hint(
-        for item: AgentExtension, action: ExtensionAction, targets: [String]?, installed: Bool?
+        for item: AgentExtension, action: ExtensionAction, targets: [String]?, installed: Bool?,
+        removedHosts: Set<ExtensionHost> = []
     ) -> String? {
         guard item.category == .mcpServer, let targets,
             targets.contains(where: { host(for: $0) == item.host })
         else { return nil }
         if action == .remove {
-            guard installed == false else { return nil }
             var seen: Set<String> = []
             let remaining = targets.filter { agent in
-                host(for: agent) != item.host && seen.insert(agent).inserted
+                guard host(for: agent) != item.host else { return false }
+                if let other = host(for: agent), removedHosts.contains(other) { return false }
+                return seen.insert(agent).inserted
             }
             return removalWarning(for: item.name, host: item.host, remaining: remaining)
         }
+        guard action == .disable else { return nil }
         return installed != false ? warning(for: item.name) : nil
     }
 

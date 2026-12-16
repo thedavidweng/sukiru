@@ -151,16 +151,28 @@ extension AppState {
     /// Queues one action for every group member whose host documents a route for
     /// it, then opens Pending Changes so the batch is reviewed before it runs.
     func queueExtensionGroup(_ members: [AgentExtension], action: ExtensionAction) {
+        var queued = false
         for item in members {
             guard HookCleanupPlanner.supports(item, action: action),
                 action == .remove || !isMCPLeftover(item)
             else { continue }
             let alreadyOff = action == .disable && item.enabled == false
             let alreadyOn = action == .enable && item.enabled == true
-            if alreadyOff || alreadyOn { continue }
+            if alreadyOff || alreadyOn {
+                // An opposing toggle queued earlier would undo the requested state.
+                if let pending = queuedExtensionAction(item), pending != action,
+                    pending != .remove
+                {
+                    hookState.queue.removeAll { $0.id == "extension:" + item.id }
+                    queued = true
+                }
+                continue
+            }
             queueExtension(item, action: action)
+            queued = true
         }
-        surface = .pending
+        // Nothing queued: stay here instead of opening an empty Pending Changes.
+        if queued { surface = .pending }
     }
 
     func queueExtension(_ item: AgentExtension, action: ExtensionAction = .remove) {

@@ -44,7 +44,8 @@ enum PluginJSONC {
         guard chars[index] == "/", index + 1 < chars.count else { return nil }
         var end = index + 2
         if chars[index + 1] == "/" {
-            while end < chars.count, chars[end] != "\n" { end += 1 }
+            // "\r\n" is one Character, so compare unicode scalars rather than Characters.
+            while end < chars.count, !Self.isLineBreak(chars[end]) { end += 1 }
             return end
         }
         if chars[index + 1] == "*" {
@@ -67,5 +68,10 @@ enum PluginJSONC {
             }
         }
         return next
+    }
+
+    /// LF, CR, or the single "\r\n" Character that Swift forms from a CRLF pair.
+    private static func isLineBreak(_ char: Character) -> Bool {
+        char.unicodeScalars.contains { $0 == "\n" || $0 == "\r" }
     }
 }

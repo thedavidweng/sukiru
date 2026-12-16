@@ -1,6 +1,14 @@
 import Foundation
 import SukiruCore
 
+/// The `--json` result of a mutation that has nothing to change.
+struct MCPNoOpResult: Encodable {
+    let action: String
+    let changed: Bool
+    let message: String
+    let skipped: [String]
+}
+
 /// One row of `sukiru mcp list`.
 struct MCPServerRow: Encodable {
     let host: String
@@ -14,6 +22,8 @@ struct MCPServerRow: Encodable {
 
 enum MCPSelection {
     static func host(_ id: String) throws -> ExtensionHost {
+        // `antigravity-cli` names the same Antigravity host elsewhere in the CLI.
+        let id = id == "antigravity-cli" ? "antigravity" : id
         guard
             let host = ExtensionHost.allCases.first(where: {
                 $0.agentID == id || $0.rawValue == id
@@ -107,6 +117,13 @@ struct MCPMutationCommand {
         guard name != nil || match != nil else {
             throw CLIUsageError("supply a server <name> or --match <text>")
         }
+        // An empty selector would otherwise match every server on every host.
+        if name?.trimmingCharacters(in: .whitespaces).isEmpty == true {
+            throw CLIUsageError("the server <name> must not be empty")
+        }
+        if match?.trimmingCharacters(in: .whitespaces).isEmpty == true {
+            throw CLIUsageError("--match <text> must not be empty")
+        }
         let environment = try cliEnvironment()
         let inventory = AgentExtensionReader(environment: environment).read()
         let matched = try MCPSelection.servers(
@@ -116,8 +133,18 @@ struct MCPMutationCommand {
         let skipped = reportSkipped(matched, detector: detector)
         let actionable = actionable(matched.filter { !skipped.contains($0) })
         guard !actionable.isEmpty else {
-            if skipped.isEmpty {
-                print("Every matched server is already in the target state.")
+            let message =
+                skipped.isEmpty
+                ? "Every matched server is already in the target state."
+                : "No matched server can be changed; skipped entries belong to agents that are not installed."
+            if output.json {
+                try output.render(
+                    MCPNoOpResult(
+                        action: action.rawValue, changed: false, message: message,
+                        skipped: skipped.map { "\($0.host.agentID)/\($0.name)" }),
+                    lines: [message])
+            } else if skipped.isEmpty {
+                print(message)
             }
             return
         }

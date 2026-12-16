@@ -123,8 +123,10 @@ extension McpCLIIntegrationTests {
         let result = try CLIRunner.run(["mcp", "remove", "x"], environment: env, json: false)
         #expect(result.exitCode == 0, "\(String(bytes: result.stderr, encoding: .utf8)!)")
         let text = String(bytes: result.stdout, encoding: .utf8) ?? ""
+        // The same batch also removes x from Claude Desktop and Codex, so neither is
+        // advised as a remaining magpie target.
         let remaining =
-            "agy,antigravity,claude,codex,cursor,devin,droid,grok,mimocode,omp,opencode,"
+            "agy,antigravity,claude,cursor,devin,droid,grok,mimocode,omp,opencode,"
             + "workbuddy,zcode,zed"
         #expect(text.contains("magpie writes x to GitHub Copilot on every sync"))
         #expect(text.contains("magpie library mcp agents x \(remaining)"))

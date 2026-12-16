@@ -13,6 +13,11 @@ struct HostConfigFile {
         return HostConfigFile(path: path, hash: HookInventoryReader.hash(data), value: value)
     }
 
+    /// The same file read through another path, such as the target of a symlink.
+    func replacingPath(_ path: String) -> HostConfigFile {
+        HostConfigFile(path: path, hash: hash, value: value)
+    }
+
     /// Read-only JSONC tolerance for hosts whose settings document comments and trailing
     /// commas (Zed, Copilot CLI); writes still require strict JSON.
     static func jsonc(_ path: String) -> HostConfigFile? {

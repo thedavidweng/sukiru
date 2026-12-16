@@ -38,6 +38,12 @@ enum PlannedFileOutcome: Equatable {
         let entries = diff.entries.filter { entry in
             !isPlanned(entry.path, after: after, outcomes: outcomes)
         }
+        // The planned edits did change files, so an emptied diff is not "nothing changed".
+        if entries.isEmpty, !diff.entries.isEmpty {
+            return BatchDiff(
+                entries: entries,
+                summary: ["No unexpected changes: every changed file matches the planned result."])
+        }
         return BatchDiff(entries: entries, summary: Differ.summary(for: entries))
     }
 

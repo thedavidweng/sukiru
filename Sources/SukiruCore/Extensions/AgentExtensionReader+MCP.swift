@@ -84,6 +84,8 @@ extension AgentExtensionReader {
         return mcpSources().flatMap { source -> [AgentExtension] in
             guard let file = Self.read(source) else { return [] }
             let resolved = URL(fileURLWithPath: file.path).resolvingSymlinksInPath().path
+            // Entries, preconditions and capture roots name the backing regular file.
+            let file = resolved == file.path ? file : file.replacingPath(resolved)
             let identity = [source.host.rawValue, source.key, resolved].joined(separator: "\0")
             guard seen.insert(identity).inserted else { return [] }
             let excluded = Set(file.strings(at: ["mcp", "excluded"]))

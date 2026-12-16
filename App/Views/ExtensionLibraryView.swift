@@ -168,18 +168,16 @@ struct ExtensionDetailView: View {
                     if leftover, !canRemove, let limit = item.toggleLimit {
                         Text(verbatim: limit).font(.callout).foregroundStyle(.secondary)
                     }
-                    if !leftover {
-                        let producerLeftover = state.producerLeftovers.contains {
-                            $0.producer == item.producer
+                    let producerLeftover = state.producerLeftovers.contains {
+                        $0.producer == item.producer
+                    }
+                    if producerLeftover {
+                        Button("Queue Source App Leftovers", role: .destructive) {
+                            state.queueHookProducer(item.producer, disable: false)
                         }
-                        if producerLeftover {
-                            Button("Queue Source App Leftovers", role: .destructive) {
-                                state.queueHookProducer(item.producer, disable: false)
-                            }
-                            .disabled(state.batchMutationInFlight)
-                            .accessibilityIdentifier("sukiru.extensions.removeProducer")
-                            .help("Review every hook, extension, and helper this app left behind")
-                        }
+                        .disabled(state.batchMutationInFlight)
+                        .accessibilityIdentifier("sukiru.extensions.removeProducer")
+                        .help("Review every hook, extension, and helper this app left behind")
                     }
                 }
             }

@@ -80,25 +80,36 @@ struct MCPServersView: View {
         }
     }
 
+    /// Every entry with the group's server name, including members an endpoint filter hides,
+    /// so the "Everywhere" actions keep their all-agent scope while filtering.
+    private func everywhere(
+        _ group: (name: String, members: [AgentExtension])
+    ) -> [AgentExtension] {
+        state.mcpServers.filter { $0.name == group.name }
+    }
+
     @ViewBuilder
     private func groupActions(
         _ group: (name: String, members: [AgentExtension]), leftovers: [AgentExtension]
     ) -> some View {
         Button("Disable Everywhere") {
-            state.queueExtensionGroup(group.members, action: .disable)
+            state.queueExtensionGroup(everywhere(group), action: .disable)
         }
+        .disabled(state.batchMutationInFlight)
         .axButtonToken("sukiru.mcpServers.disableAll.\(group.name)")
         .help("Queue the documented switch in every installed agent that has one, then review")
         if !leftovers.isEmpty {
             Button("Clean Up Leftovers") {
                 state.queueExtensionGroup(leftovers, action: .remove)
             }
+            .disabled(state.batchMutationInFlight)
             .axButtonToken("sukiru.mcpServers.cleanLeftovers.\(group.name)")
             .help("Queue removal of entries whose agents are not installed, then review")
         }
         Button("Remove Everywhere…", role: .destructive) {
-            state.queueExtensionGroup(group.members, action: .remove)
+            state.queueExtensionGroup(everywhere(group), action: .remove)
         }
+        .disabled(state.batchMutationInFlight)
         .axButtonToken("sukiru.mcpServers.removeAll.\(group.name)")
         .help("Queue removal in every agent whose settings Sukiru can edit, then review")
     }

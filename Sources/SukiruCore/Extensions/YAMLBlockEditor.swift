@@ -53,8 +53,12 @@ struct YAMLBlockEditor {
                 Self.content(lines[$0]) != nil
             }
             if children.isEmpty {
+                let line = lines[parent.line]
+                let body = HookTOMLDocument.withoutComment(line)
+                let comment = String(line.dropFirst(body.count))
+                let kept = comment.isEmpty ? "" : " " + comment
                 lines[parent.line] =
-                    String(repeating: " ", count: parent.indent) + parent.key + ": {}"
+                    String(repeating: " ", count: parent.indent) + parent.key + ": {}" + kept
             }
         }
         try verify(original.setting(keys, to: nil))

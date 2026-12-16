@@ -12214,6 +12214,76 @@
           }
         }
       }
+    },
+    "%lld servers" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个服务器"
+          }
+        }
+      }
+    },
+    "No agent's user configuration declares one." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有任何代理的用户配置声明了 MCP 服务器。"
+          }
+        }
+      }
+    },
+    "Inspect and switch MCP servers across every agent; scanning never runs them" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看并切换每个代理的 MCP 服务器；扫描不会运行它们"
+          }
+        }
+      }
+    },
+    "Queue the documented switch in every installed agent that has one, then review" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在每个已安装且有文档化开关的代理中加入停用队列，然后审查"
+          }
+        }
+      }
+    },
+    "Queue removal of entries whose agents are not installed, then review" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将所属代理未安装的条目加入移除队列，然后审查"
+          }
+        }
+      }
+    },
+    "Queue removal in every agent whose settings Sukiru can edit, then review" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在每个 Sukiru 可编辑其设置的代理中加入移除队列，然后审查"
+          }
+        }
+      }
+    },
+    "Inspect and switch MCP servers across every agent" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看并切换每个代理的 MCP 服务器"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
