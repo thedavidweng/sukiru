@@ -54,33 +54,52 @@ struct MCPServersView: View {
         }
     }
 
-    /// The shared server name, how many agents declare it, and the group actions.
+    /// The shared server name, how many agents declare it, and their group actions.
     private func header(_ group: (name: String, members: [AgentExtension])) -> some View {
         let leftovers = group.members.filter { state.isMCPLeftover($0) }
         return HStack(spacing: 8) {
             Text(verbatim: group.name).lineLimit(1)
             Text(group.members.count, format: .number)
-                .monospacedDigit().foregroundStyle(.secondary)
+                .monospacedDigit().foregroundStyle(.secondary).fixedSize()
             Spacer(minLength: 8)
-            Button("Disable everywhere") {
-                state.queueExtensionGroup(group.members, action: .disable)
+            Menu {
+                groupActions(group, leftovers: leftovers)
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
-            .axButtonToken("sukiru.mcpServers.disableAll.\(group.name)")
-            .help("Queue the documented switch in every installed agent that has one, then review")
-            if !leftovers.isEmpty {
-                Button("Clean up leftovers") {
-                    state.queueExtensionGroup(leftovers, action: .remove)
-                }
-                .axButtonToken("sukiru.mcpServers.cleanLeftovers.\(group.name)")
-                .help("Queue removal of entries whose agents are not installed, then review")
-            }
-            Button("Remove everywhere") {
-                state.queueExtensionGroup(group.members, action: .remove)
-            }
-            .axButtonToken("sukiru.mcpServers.removeAll.\(group.name)")
-            .help("Queue removal in every agent whose settings Sukiru can edit, then review")
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(Text("Actions for \(group.name)"))
+            .accessibilityIdentifier("sukiru.mcpServers.actions.\(group.name)")
+            .help("More actions for this server")
         }
-        .buttonStyle(.borderless)
+        .contextMenu {
+            groupActions(group, leftovers: leftovers)
+        }
+    }
+
+    @ViewBuilder
+    private func groupActions(
+        _ group: (name: String, members: [AgentExtension]), leftovers: [AgentExtension]
+    ) -> some View {
+        Button("Disable Everywhere") {
+            state.queueExtensionGroup(group.members, action: .disable)
+        }
+        .axButtonToken("sukiru.mcpServers.disableAll.\(group.name)")
+        .help("Queue the documented switch in every installed agent that has one, then review")
+        if !leftovers.isEmpty {
+            Button("Clean Up Leftovers") {
+                state.queueExtensionGroup(leftovers, action: .remove)
+            }
+            .axButtonToken("sukiru.mcpServers.cleanLeftovers.\(group.name)")
+            .help("Queue removal of entries whose agents are not installed, then review")
+        }
+        Button("Remove Everywhere…", role: .destructive) {
+            state.queueExtensionGroup(group.members, action: .remove)
+        }
+        .axButtonToken("sukiru.mcpServers.removeAll.\(group.name)")
+        .help("Queue removal in every agent whose settings Sukiru can edit, then review")
     }
 
     private func row(_ item: AgentExtension) -> some View {
