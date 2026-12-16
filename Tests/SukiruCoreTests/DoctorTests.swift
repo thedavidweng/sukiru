@@ -319,4 +319,13 @@ extension DoctorTests {
         let edited = try AgentConfigEdit.tomlRemove(server: "last").apply(Data(text.utf8))
         #expect(edited == Data((prefix + ending).utf8))
     }
+
+    @Test("Removing the last YAML server leaves an empty mapping, not null")
+    func lastYAMLServer() throws {
+        let text =
+            "model: x\nmcp_servers:\n  only:\n    command: npx\n    args:\n      - -y\nother: 1\n"
+        let edited = try AgentConfigEdit.yamlRemove(keys: ["mcp_servers", "only"])
+            .apply(Data(text.utf8))
+        #expect(edited == Data("model: x\nmcp_servers: {}\nother: 1\n".utf8))
+    }
 }
