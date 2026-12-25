@@ -1,8 +1,8 @@
 [tools]
-hk = "2.11.0"
+hk = "2.17.0"
 uv = "0.13.12"
-"aqua:jdx/jactionlint" = "2.6.0"
-zizmor = "1.31.1"
+"github:jdx/arbitre" = "3.1.0"
+zizmor = "1.33.1"
 
 [hooks]
 postinstall = "hk install --mise"
@@ -30,7 +30,7 @@ run = "Scripts/build-app.sh"
 
 [tasks.lint-workflows]
 run = """
-jactionlint --profile default .github/workflows/*.yml
+arbitre --profile default .github/workflows/*.yml
 zizmor --no-online-audits .github/workflows
 """
 
