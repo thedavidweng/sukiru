@@ -7,8 +7,9 @@ import SwiftUI
 /// so a confirmed batch stays reversible (ADR-0007).
 struct BatchConfirmSheet: View {
     @Environment(AppState.self) private var state
-    /// The window-level rollback confirmation cannot present over this
-    /// sheet, so Undo confirms here.
+    /// Undo asks for confirmation inside this sheet rather than stacking a
+    /// dialog on it; the window-level rollback confirmation cannot present
+    /// over a sheet anyway.
     @State private var confirmingUndo = false
 
     var body: some View {
@@ -207,28 +208,45 @@ struct BatchConfirmSheet: View {
     private var result: some View {
         VStack(alignment: .leading, spacing: 14) {
             PendingResultBanners()
-            HStack {
-                if let record = state.lastExecutionRecord {
-                    Button("Undo…") {
-                        confirmingUndo = true
-                    }
-                    .disabled(!state.canRollback(batchID: record.batchID))
-                    .axButtonToken("sukiru.confirm.undo")
-                    .confirmationDialog("Roll Back This Batch?", isPresented: $confirmingUndo) {
+            if confirmingUndo, let record = state.lastExecutionRecord {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Roll Back This Batch?")
+                        .font(.headline)
+                    Text("snapshots.rollback.message")
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Spacer()
+                        Button("Cancel") {
+                            confirmingUndo = false
+                        }
+                        .keyboardShortcut(.cancelAction)
+                        .axButtonToken("sukiru.confirm.undoCancel")
+                        .help("Keep the changes")
                         Button("Roll Back", role: .destructive) {
                             state.rollbackBatch(record.batchID)
                             state.dismissBatchConfirm()
                         }
-                    } message: {
-                        Text("snapshots.rollback.message")
+                        .disabled(!state.canRollback(batchID: record.batchID))
+                        .axButtonToken("sukiru.confirm.rollBack")
+                        .help("Roll back this batch")
                     }
                 }
-                Spacer()
-                Button("Done") {
-                    state.dismissBatchConfirm()
+            } else {
+                HStack {
+                    if let record = state.lastExecutionRecord {
+                        Button("Undo…") {
+                            confirmingUndo = true
+                        }
+                        .disabled(!state.canRollback(batchID: record.batchID))
+                        .axButtonToken("sukiru.confirm.undo")
+                    }
+                    Spacer()
+                    Button("Done") {
+                        state.dismissBatchConfirm()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .axButtonToken("sukiru.confirm.done")
                 }
-                .keyboardShortcut(.defaultAction)
-                .axButtonToken("sukiru.confirm.done")
             }
         }
     }

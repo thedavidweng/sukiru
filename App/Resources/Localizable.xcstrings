@@ -5851,6 +5851,28 @@
         }
       }
     },
+    "Keep the changes" : {
+      "comment" : "Tooltip on Cancel in the batch result's inline Undo confirmation.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留这些改动"
+          }
+        }
+      }
+    },
+    "Roll back this batch" : {
+      "comment" : "Tooltip on Roll Back in the batch result's inline Undo confirmation.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回滚此批次"
+          }
+        }
+      }
+    },
     "Roll Back…" : {
       "localizations" : {
         "zh-Hans" : {
