@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.1](https://github.com/thedavidweng/sukiru/compare/v1.25.0...v1.25.1) (2026-12-27)
+
+
+### 📝 Documentation
+
+* **agents:** trim always-loaded context and cap its size ([#160](https://github.com/thedavidweng/sukiru/issues/160)) ([7e367d6](https://github.com/thedavidweng/sukiru/commit/7e367d6e3511d5c1f7ee341e10c0c3e85a842fa5))
+
 ## [1.25.0](https://github.com/thedavidweng/sukiru/compare/v1.24.0...v1.25.0) (2026-12-16)
 
 
