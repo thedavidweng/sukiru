@@ -15,7 +15,7 @@ set -euo pipefail
 : "${APPLE_API_KEY_PATH:?}" "${APPLE_API_KEY_ID:?}" "${APPLE_API_ISSUER:?}"
 : "${SPARKLE_BIN:?Sparkle tools directory required}" "${SPARKLE_PRIVATE_KEY:?}"
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO_ROOT"
 
 : "${MARKETING_VERSION:?set MARKETING_VERSION (e.g. 1.0.0)}"
@@ -28,6 +28,12 @@ xcodegen generate
 # Separate derived data from the Debug tree (Scripts/build-app.sh) so a
 # release package never reuses debug intermediates.
 DERIVED_DATA="${DERIVED_DATA:-$REPO_ROOT/.build/xcode-release}"
+CAS_PATH="${COMPILATION_CACHE_CAS_PATH:-$HOME/Library/Caches/Xcode/CompilationCache.noindex}"
+PREFIX_MAPPINGS="$REPO_ROOT=/^worktree"
+case "$DERIVED_DATA" in
+  "$REPO_ROOT"/*) ;;
+  *) PREFIX_MAPPINGS="$PREFIX_MAPPINGS $DERIVED_DATA=/^dd" ;;
+esac
 
 echo "==> Building Release Sukiru.app (v${MARKETING_VERSION})..."
 xcodebuild \
@@ -35,6 +41,15 @@ xcodebuild \
   -configuration Release \
   -destination 'generic/platform=macOS' \
   -derivedDataPath "$DERIVED_DATA" \
+  COMPILATION_CACHE_ENABLE_CACHING=YES \
+  COMPILATION_CACHE_CAS_PATH="$CAS_PATH" \
+  SWIFT_ENABLE_PREFIX_MAPPING=YES \
+  SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES \
+  CLANG_ENABLE_PREFIX_MAPPING=YES \
+  CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES \
+  SWIFT_OTHER_PREFIX_MAPPINGS="$PREFIX_MAPPINGS" \
+  CLANG_OTHER_PREFIX_MAPPINGS="$PREFIX_MAPPINGS" \
+  SWIFT_PACKAGE_NAME=Sukiru \
   MARKETING_VERSION="$MARKETING_VERSION" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   build
